@@ -13,6 +13,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Accent and Danger button text contrast below 4.5:1** (#28). White on
+  the old fills measured 3.24:1 (Accent) and 3.16:1 (Danger), lower on
+  hover. The fills are now #2563d0 (5.56:1; hover 4.89:1, pressed 6.65:1)
+  and #c93a48 (5.02:1; hover 4.87:1, pressed 6.16:1). The previous brighter
+  blue and red stay in use as text colors on dark surfaces (log lines,
+  status labels, focus outlines), where the darker fills would fall short.
 - **"Clear stored password" no longer deletes immediately** (#24). The
   button now only marks the stored credential for removal and the status
   line reads "will be cleared on Save"; the credential is deleted when Save

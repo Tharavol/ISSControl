@@ -32,15 +32,24 @@ FG = "#e4e6ea"
 FG_MUTED = "#9aa0a8"
 FG_DIM = "#6b7178"
 
-ACCENT = "#4a8cff"
-ACCENT_HOVER = "#5f9bff"
+# ACCENT/DANGER are button *fills* carrying ACCENT_TEXT, so each state keeps
+# white text at >= 4.5:1 (#28). The brighter ACCENT_FG/DANGER_FG are for
+# text drawn *on* the dark surfaces (log lines, links, status labels), where
+# the darker fills would fall below 4.5:1.
+ACCENT = "#2563d0"
+ACCENT_HOVER = "#2d6be0"
+ACCENT_PRESSED = "#1f57bd"
+ACCENT_FG = "#4a8cff"
 ACCENT_TEXT = "#ffffff"
 
 BORDER = "#33373d"
 
 OK = "#4cc38a"
 WARN = "#e5a44b"
-DANGER = "#f0616d"
+DANGER = "#c93a48"
+DANGER_HOVER = "#cc3c4a"
+DANGER_PRESSED = "#b3303d"
+DANGER_FG = "#f0616d"
 INFO = "#6ba6ff"
 
 FONT = ("Segoe UI", 10)
@@ -196,7 +205,7 @@ def apply(root: tk.Tk) -> ttk.Style:
         "CardMuted.TLabel", background=BG_RAISED, foreground=FG_MUTED, font=FONT_SMALL
     )
     style.configure("CardHeading.TLabel", background=BG_RAISED, foreground=FG, font=FONT_BOLD)
-    for name, color in (("Ok", OK), ("Warn", WARN), ("Danger", DANGER), ("Info", INFO)):
+    for name, color in (("Ok", OK), ("Warn", WARN), ("Danger", DANGER_FG), ("Info", INFO)):
         style.configure(
             f"{name}.TLabel", background=BG_RAISED, foreground=color, font=FONT_BOLD
         )
@@ -216,7 +225,7 @@ def apply(root: tk.Tk) -> ttk.Style:
         "TButton",
         background=[("disabled", BG), ("pressed", BG_ACTIVE), ("active", BG_HOVER)],
         foreground=[("disabled", FG_DIM)],
-        bordercolor=[("focus", ACCENT)],
+        bordercolor=[("focus", ACCENT_FG)],
     )
 
     style.configure(
@@ -229,7 +238,11 @@ def apply(root: tk.Tk) -> ttk.Style:
     )
     style.map(
         "Accent.TButton",
-        background=[("disabled", "#2c3f63"), ("pressed", ACCENT), ("active", ACCENT_HOVER)],
+        background=[
+            ("disabled", "#2c3f63"),
+            ("pressed", ACCENT_PRESSED),
+            ("active", ACCENT_HOVER),
+        ],
         foreground=[("disabled", "#7f8894")],
     )
 
@@ -243,7 +256,11 @@ def apply(root: tk.Tk) -> ttk.Style:
     )
     style.map(
         "Danger.TButton",
-        background=[("disabled", "#5c2c30"), ("pressed", DANGER), ("active", "#f37d87")],
+        background=[
+            ("disabled", "#5c2c30"),
+            ("pressed", DANGER_PRESSED),
+            ("active", DANGER_HOVER),
+        ],
         foreground=[("disabled", "#8a8f94")],
     )
 
@@ -262,7 +279,7 @@ def apply(root: tk.Tk) -> ttk.Style:
         borderwidth=1,
         padding=6,
     )
-    style.map("TEntry", bordercolor=[("focus", ACCENT)], lightcolor=[("focus", ACCENT)])
+    style.map("TEntry", bordercolor=[("focus", ACCENT_FG)], lightcolor=[("focus", ACCENT_FG)])
 
     style.configure(
         "TCombobox",
@@ -286,19 +303,19 @@ def apply(root: tk.Tk) -> ttk.Style:
         selectbackground=[("readonly", BG_INPUT)],
         selectforeground=[("readonly", FG)],
         foreground=[("disabled", FG_DIM)],
-        bordercolor=[("focus", ACCENT)],
-        lightcolor=[("focus", ACCENT)],
+        bordercolor=[("focus", ACCENT_FG)],
+        lightcolor=[("focus", ACCENT_FG)],
         arrowcolor=[("active", FG)],
     )
 
     # ---- Progress and separators -------------------------------------------
     style.configure(
         "TProgressbar",
-        background=ACCENT,
+        background=ACCENT_FG,
         troughcolor=BG_INPUT,
         bordercolor=BG_INPUT,
-        lightcolor=ACCENT,
-        darkcolor=ACCENT,
+        lightcolor=ACCENT_FG,
+        darkcolor=ACCENT_FG,
         borderwidth=0,
         thickness=6,
     )
@@ -326,9 +343,9 @@ def apply(root: tk.Tk) -> ttk.Style:
 # Colors used for log lines, keyed by the levels the log pane emits.
 LOG_COLORS = {
     "info": FG,
-    "step": ACCENT,
+    "step": ACCENT_FG,
     "warning": WARN,
-    "error": DANGER,
+    "error": DANGER_FG,
     "success": OK,
     "muted": FG_MUTED,
 }
