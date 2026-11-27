@@ -48,10 +48,18 @@ class TestLoadSettings:
             "decoder": "vt-hevc444",
             "audio": False,
             "curtain": False,
+            "theme": "light",
         }
         _isolated_settings_path.write_text(json.dumps(saved), encoding="utf-8")
 
         assert load_settings() == saved
+
+    def test_unrecognized_theme_falls_back_to_system(
+        self, _isolated_settings_path: Path
+    ) -> None:
+        _isolated_settings_path.write_text(json.dumps({"theme": "purple"}), encoding="utf-8")
+
+        assert load_settings()["theme"] == "system"
 
     def test_unrecognized_frontend_falls_back_to_default(
         self, _isolated_settings_path: Path

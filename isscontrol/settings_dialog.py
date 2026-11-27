@@ -74,6 +74,12 @@ FRONTEND_OPTIONS = [
     ("Browser tab (Start shows a link to open)", "browser"),
 ]
 
+THEME_OPTIONS = [
+    ("Match Windows", "system"),
+    ("Light", "light"),
+    ("Dark", "dark"),
+]
+
 
 # Short forms for the main window's summary card -- deliberately not the
 # same strings as the dropdowns above, which spell things out for someone
@@ -137,13 +143,14 @@ class SettingsDialog(tk.Toplevel):
         self._decoder = tk.StringVar(value=settings.get("decoder", "auto"))
         self._audio = tk.BooleanVar(value=settings.get("audio", True))
         self._curtain = tk.BooleanVar(value=settings.get("curtain", True))
+        self._theme = tk.StringVar(value=settings.get("theme", "system"))
         # The (host, user) pair "Clear stored password" was pressed for, or
         # None. Clearing is deferred to Save (#24) so Cancel leaves the stored
         # credential exactly as it was.
         self._clear_target: tuple[str, str] | None = None
 
         self._build()
-        theme.apply_dark_title_bar(self)
+        theme.apply_title_bar(self)
 
         self.protocol("WM_DELETE_WINDOW", self._cancel)
         self.bind("<Escape>", lambda _event: self._cancel())
@@ -226,6 +233,15 @@ class SettingsDialog(tk.Toplevel):
             variable=self._curtain,
         ).grid(row=row, column=0, columnspan=2, sticky="w")
         row += 1
+
+        row = self._combo_row(
+            outer,
+            row,
+            "Theme",
+            self._theme,
+            THEME_OPTIONS,
+            "Match Windows follows the light/dark app mode in Windows settings.",
+        )
 
         buttons = ttk.Frame(outer)
         buttons.grid(row=row, column=0, columnspan=2, sticky="e", pady=(18, 0))
@@ -374,6 +390,7 @@ class SettingsDialog(tk.Toplevel):
             "decoder": self._decoder.get(),
             "audio": self._audio.get(),
             "curtain": self._curtain.get(),
+            "theme": self._theme.get(),
         }
         save_settings(self.result)
         self.destroy()

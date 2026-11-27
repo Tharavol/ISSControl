@@ -7,6 +7,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Light theme, and a Theme setting that follows Windows by default**
+  (#32). Settings has a new Theme choice: Match Windows (the default),
+  Light, or Dark, saved with the other settings. Match Windows reads
+  Windows' app mode (`AppsUseLightTheme` under
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`)
+  at startup and each time Settings is saved; if it can't be read, the dark
+  theme is used as before. The new light palette meets the same targets
+  as the dark one -- 4.5:1 for text, 3:1 for control outlines, indicators,
+  scrollbar thumbs and focus rings -- checked numerically for both
+  palettes by the test suite. The title bar follows the active palette,
+  and switching applies immediately without a restart.
 - **Enter saves the Settings dialog** (#25), matching Escape for Cancel.
   When a button has keyboard focus, Enter activates that button instead,
   so Enter on a focused Cancel still cancels.

@@ -5,6 +5,9 @@ scrollbar thumbs, focus rings) 3:1. Disabled states are exempt under WCAG
 and are not checked. Colors are read back from the configured ttk style
 where possible, so a style that stops using the intended color fails here
 rather than only in review.
+
+Every check runs once per palette (#32): the module-level fixture below
+applies dark, then light, to the shared withdrawn root.
 """
 
 from __future__ import annotations
@@ -17,6 +20,13 @@ from isscontrol import theme
 
 TEXT_MIN = 4.5
 NON_TEXT_MIN = 3.0
+
+
+@pytest.fixture(autouse=True, params=sorted(theme.PALETTES))
+def palette(request, root) -> str:
+    theme.apply(root, request.param)
+    yield request.param
+    theme.apply(root, "dark")
 
 
 def _channel(value: int) -> float:
@@ -125,7 +135,7 @@ class TestNonTextContrast:
 
 
 class TestFocusIndicator:
-    """The focus ring must differ at 3:1 from the control fill and the surface (#30)."""
+    """The focus indicator must differ at 3:1 from the fill and the surface (#30)."""
 
     @pytest.mark.parametrize(
         "style_name", ["TButton", "Accent.TButton", "Danger.TButton", "TCheckbutton"]
@@ -142,20 +152,20 @@ class TestFocusIndicator:
 
         assert contrast(ring, fill) >= NON_TEXT_MIN, (style_name, state)
 
-    @pytest.mark.parametrize(
-        "style_name", ["TButton", "Accent.TButton", "Danger.TButton", "TCheckbutton"]
-    )
-    @pytest.mark.parametrize("surface_name", ["BG", "BG_RAISED"])
-    def test_ring_against_surface(self, root, style_name: str, surface_name: str) -> None:
-        ring = ttk.Style(root).lookup(style_name, "focuscolor")
-
-        assert contrast(ring, getattr(theme, surface_name)) >= NON_TEXT_MIN
-
     @pytest.mark.parametrize("style_name", ["TButton", "Accent.TButton", "Danger.TButton"])
-    def test_button_border_turns_focus_color(self, root, style_name: str) -> None:
+    @pytest.mark.parametrize("surface_name", ["BG", "BG_RAISED"])
+    def test_focused_button_outline_against_surface(
+        self, root, style_name: str, surface_name: str
+    ) -> None:
         border = _state_color(ttk.Style(root), style_name, "bordercolor", "focus")
 
-        assert border == ttk.Style(root).lookup(style_name, "focuscolor")
+        assert contrast(border, getattr(theme, surface_name)) >= NON_TEXT_MIN
+
+    @pytest.mark.parametrize("surface_name", ["BG", "BG_RAISED"])
+    def test_checkbutton_ring_against_surface(self, root, surface_name: str) -> None:
+        ring = ttk.Style(root).lookup("TCheckbutton", "focuscolor")
+
+        assert contrast(ring, getattr(theme, surface_name)) >= NON_TEXT_MIN
 
     @pytest.mark.parametrize("style_name", ["TEntry", "TCombobox"])
     @pytest.mark.parametrize("surface_name", ["BG", "BG_RAISED", "BG_INPUT"])
@@ -167,3 +177,14 @@ class TestFocusIndicator:
     def test_buttons_use_a_solid_ring(self, root) -> None:
         # focussolid is honored from Tk 8.6.11 on; earlier Tk draws a dotted ring.
         assert str(ttk.Style(root).lookup("TButton", "focussolid")) in ("1", "True", "true")
+
+
+class TestPalettes:
+    def test_palettes_define_the_same_colors(self) -> None:
+        assert set(theme.DARK) == set(theme.LIGHT)
+
+    def test_apply_switches_module_colors(self, root, palette: str) -> None:
+        assert theme.PALETTES[palette]["BG"] == theme.BG
+        assert theme.IS_DARK is (palette == "dark")
+        assert theme.LOG_COLORS["info"] == theme.PALETTES[palette]["FG"]
+        assert ttk.Style(root).lookup("TFrame", "background") == theme.BG

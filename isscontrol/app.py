@@ -219,16 +219,9 @@ class App(ttk.Frame):
             holder,
             height=12,
             wrap="word",
-            background=theme.BG_INPUT,
-            foreground=theme.FG,
-            insertbackground=theme.FG,
             relief="flat",
             borderwidth=0,
             highlightthickness=1,
-            highlightbackground=theme.CONTROL_BORDER,
-            # Focused (clicked into, or tabbed to for keyboard scrolling
-            # and copying): outlined like a focused entry (#30).
-            highlightcolor=theme.ACCENT_FG,
             font=theme.FONT_MONO,
             padx=10,
             pady=8,
@@ -240,10 +233,24 @@ class App(ttk.Frame):
         scrollbar.grid(row=0, column=1, sticky="ns")
         self._log.configure(yscrollcommand=scrollbar.set)
 
+        self._style_log()
+        self._append_log("muted", "Ready.")
+
+    def _style_log(self) -> None:
+        """Apply the active palette to the log pane and its level tags."""
+        self._log.configure(
+            background=theme.BG_INPUT,
+            foreground=theme.FG,
+            insertbackground=theme.FG,
+            selectbackground=theme.ACCENT,
+            selectforeground=theme.ACCENT_TEXT,
+            highlightbackground=theme.CONTROL_BORDER,
+            # Focused (clicked into, or tabbed to for keyboard scrolling
+            # and copying): outlined like a focused entry (#30).
+            highlightcolor=theme.ACCENT_FG,
+        )
         for level, color in theme.LOG_COLORS.items():
             self._log.tag_configure(level, foreground=color)
-
-        self._append_log("muted", "Ready.")
 
     # ---- Settings -----------------------------------------------------------
 
@@ -252,6 +259,20 @@ class App(ttk.Frame):
         if updated is not None:
             self._settings = updated
             self._refresh_defaults_summary()
+            # Re-resolved on every save, not only when the choice changed:
+            # with "Match Windows", the Windows setting itself may have
+            # changed since startup.
+            self.apply_theme()
+
+    def apply_theme(self) -> None:
+        """Switch to the palette the "theme" setting resolves to (#32).
+
+        ttk widgets restyle themselves; the log's tk.Text was given explicit
+        colors at creation and is updated by hand.
+        """
+        theme.apply(self.root, theme.resolve_mode(self._settings.get("theme", "system")))
+        theme.apply_title_bar(self.root)
+        self._style_log()
 
     def _refresh_defaults_summary(self) -> None:
         self._defaults_summary.configure(text=describe_connection(self._settings))
@@ -513,8 +534,8 @@ def run() -> int:
     root.title(f"ISSControl {__version__}")
     root.geometry(_initial_geometry(root, settings))
     root.minsize(520, 440)
-    theme.apply(root)
-    theme.apply_dark_title_bar(root)
+    theme.apply(root, theme.resolve_mode(settings["theme"]))
+    theme.apply_title_bar(root)
     theme.apply_icon(root)
 
     app = App(root, settings)

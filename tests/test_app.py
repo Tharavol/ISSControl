@@ -111,3 +111,18 @@ class TestConfirmClose:
 
         assert main_app.confirm_close() is closes
         assert proc.stopped is stops
+
+
+class TestApplyTheme:
+    def test_switching_palette_restyles_the_log(self, root, main_app, monkeypatch) -> None:
+        monkeypatch.setattr(app_module.theme, "apply_title_bar", lambda window: None)
+        main_app._settings["theme"] = "light"
+        try:
+            main_app.apply_theme()
+
+            assert main_app._log.cget("background") == app_module.theme.LIGHT["BG_INPUT"]
+            assert (
+                main_app._log.tag_cget("info", "foreground") == (app_module.theme.LIGHT["FG"])
+            )
+        finally:
+            app_module.theme.apply(root, "dark")

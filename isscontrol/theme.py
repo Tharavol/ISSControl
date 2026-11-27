@@ -1,4 +1,4 @@
-"""A dark theme for ttk, plus the Windows call that darkens the title bar.
+"""Dark and light ttk themes, plus the Windows call that matches the title bar.
 
 ttk's built-in themes on Windows delegate to the native renderer, which ignores
 most color settings -- a dark window ends up with light gray buttons and a
@@ -7,6 +7,10 @@ that actually honors these colors, and everything below is built on it.
 
 The title bar is not Tk's to draw at all. Without the DWM call the window keeps
 a white caption bar above a dark client area, which looks broken.
+
+The "theme" setting picks the palette (#32): "system" (the default) follows
+Windows' own app mode, read from the registry at startup and whenever
+Settings is saved; "light" and "dark" force one.
 
 Ported from the sibling AddOnSync project's theme.py so ISSControl matches the
 rest of the Tharavol tools -- same palette, same DWM/DPI/icon handling.
@@ -20,51 +24,167 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
-# Palette. Backgrounds step from the window up through raised surfaces, so
-# panels read as layered without needing borders.
-BG = "#1b1d21"
-BG_RAISED = "#24272c"
-BG_INPUT = "#15171a"
-BG_HOVER = "#2f333a"
-BG_ACTIVE = "#3a3f47"
+# Palettes (#32). Backgrounds step from the window up through raised
+# surfaces, so panels read as layered without needing borders. Both palettes
+# share the same keys and the same contrast targets, which
+# tests/test_theme_contrast.py checks numerically for each:
+#
+# - ACCENT/DANGER are button *fills* carrying ACCENT_TEXT, so every enabled
+#   state keeps that text at >= 4.5:1 (#28). ACCENT_FG/DANGER_FG are for
+#   text drawn *on* the surfaces (log lines, links, status labels).
+# - BORDER is decorative (separators). CONTROL_BORDER outlines interactive
+#   controls -- entries, comboboxes, checkbox indicators, button edges, the
+#   log pane -- and fills scrollbar thumbs, so it reaches 3:1 against every
+#   surface a control sits on (#29).
+# - FOCUS is the keyboard focus ring and focused-button outline (#30),
+#   >= 3:1 against the surfaces and plain button fills. FOCUS_ON_FILL is the
+#   ring drawn inside Accent/Danger buttons, >= 3:1 against those fills. On
+#   the dark palette one color does both; on the light one no single color
+#   clears 3:1 against both white and a mid blue, so the filled buttons get
+#   a white inner ring inside the dark FOCUS outline.
+# - The *_DISABLED colors are exempt from contrast minimums under WCAG.
+DARK = {
+    "BG": "#1b1d21",
+    "BG_RAISED": "#24272c",
+    "BG_INPUT": "#15171a",
+    "BG_HOVER": "#2f333a",
+    "BG_ACTIVE": "#3a3f47",
+    "FG": "#e4e6ea",
+    "FG_MUTED": "#9aa0a8",
+    "FG_DIM": "#6b7178",
+    "ACCENT": "#2563d0",
+    "ACCENT_HOVER": "#2d6be0",
+    "ACCENT_PRESSED": "#1f57bd",
+    "ACCENT_FG": "#4a8cff",
+    "ACCENT_TEXT": "#ffffff",
+    "ACCENT_DISABLED": "#2c3f63",
+    "ACCENT_DISABLED_TEXT": "#7f8894",
+    "BORDER": "#33373d",
+    "CONTROL_BORDER": "#70767e",
+    "CONTROL_BORDER_HOVER": "#858b94",
+    "CONTROL_BORDER_PRESSED": "#9aa0a8",
+    "FOCUS": "#e4e6ea",
+    "FOCUS_ON_FILL": "#e4e6ea",
+    "OK": "#4cc38a",
+    "WARN": "#e5a44b",
+    "DANGER": "#c93a48",
+    "DANGER_HOVER": "#cc3c4a",
+    "DANGER_PRESSED": "#b3303d",
+    "DANGER_FG": "#f0616d",
+    "DANGER_DISABLED": "#5c2c30",
+    "DANGER_DISABLED_TEXT": "#8a8f94",
+    "INFO": "#6ba6ff",
+}
 
-FG = "#e4e6ea"
-FG_MUTED = "#9aa0a8"
-FG_DIM = "#6b7178"
+LIGHT = {
+    "BG": "#f3f4f6",
+    "BG_RAISED": "#ffffff",
+    "BG_INPUT": "#ffffff",
+    "BG_HOVER": "#e6e8eb",
+    "BG_ACTIVE": "#d9dce0",
+    "FG": "#1b1d21",
+    "FG_MUTED": "#50565e",
+    "FG_DIM": "#8a9099",
+    "ACCENT": "#2563d0",
+    "ACCENT_HOVER": "#1f57bd",
+    "ACCENT_PRESSED": "#1a4ca6",
+    "ACCENT_FG": "#1f57bd",
+    "ACCENT_TEXT": "#ffffff",
+    "ACCENT_DISABLED": "#b9c9e6",
+    "ACCENT_DISABLED_TEXT": "#f3f5f9",
+    "BORDER": "#d5d8dd",
+    "CONTROL_BORDER": "#7d838c",
+    "CONTROL_BORDER_HOVER": "#6b7178",
+    "CONTROL_BORDER_PRESSED": "#5a6068",
+    "FOCUS": "#1b1d21",
+    "FOCUS_ON_FILL": "#ffffff",
+    "OK": "#1d7a4c",
+    "WARN": "#8a5300",
+    "DANGER": "#c93a48",
+    "DANGER_HOVER": "#b3303d",
+    "DANGER_PRESSED": "#9f2934",
+    "DANGER_FG": "#b3303d",
+    "DANGER_DISABLED": "#e8bcc1",
+    "DANGER_DISABLED_TEXT": "#f8f0f1",
+    "INFO": "#1f5fc4",
+}
 
-# ACCENT/DANGER are button *fills* carrying ACCENT_TEXT, so each state keeps
-# white text at >= 4.5:1 (#28). The brighter ACCENT_FG/DANGER_FG are for
-# text drawn *on* the dark surfaces (log lines, links, status labels), where
-# the darker fills would fall below 4.5:1.
-ACCENT = "#2563d0"
-ACCENT_HOVER = "#2d6be0"
-ACCENT_PRESSED = "#1f57bd"
-ACCENT_FG = "#4a8cff"
-ACCENT_TEXT = "#ffffff"
+PALETTES = {"dark": DARK, "light": LIGHT}
 
-# BORDER is decorative (separators). CONTROL_BORDER outlines interactive
-# controls -- entries, comboboxes, checkbox indicators, button edges, the
-# log pane -- and fills scrollbar thumbs, so it has to reach 3:1 against
-# every surface a control sits on (#29): 3.68:1 on BG, 3.27:1 on BG_RAISED.
-BORDER = "#33373d"
-CONTROL_BORDER = "#70767e"
-CONTROL_BORDER_HOVER = "#858b94"
-CONTROL_BORDER_PRESSED = "#9aa0a8"
+# What the "theme" setting may hold. "system" follows Windows' own app mode.
+THEME_CHOICES = ("system", "light", "dark")
 
-# Keyboard focus ring for buttons and checkbuttons (#30). It has to stand
-# out at >= 3:1 from both the control's own fill (including the Accent and
-# Danger fills, in every enabled state) and the surface around it, so it
-# is the foreground color rather than an accent. Entries and comboboxes
-# keep ACCENT_FG for their focused outline instead.
-FOCUS = FG
+_PERSONALIZE_KEY = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
 
-OK = "#4cc38a"
-WARN = "#e5a44b"
-DANGER = "#c93a48"
-DANGER_HOVER = "#cc3c4a"
-DANGER_PRESSED = "#b3303d"
-DANGER_FG = "#f0616d"
-INFO = "#6ba6ff"
+# The active palette, read by the rest of the app as theme.BG etc. These
+# start out dark and are replaced wholesale by use_palette() -- declared
+# explicitly so the names (and linters) don't depend on that having run.
+IS_DARK = True
+BG = DARK["BG"]
+BG_RAISED = DARK["BG_RAISED"]
+BG_INPUT = DARK["BG_INPUT"]
+BG_HOVER = DARK["BG_HOVER"]
+BG_ACTIVE = DARK["BG_ACTIVE"]
+FG = DARK["FG"]
+FG_MUTED = DARK["FG_MUTED"]
+FG_DIM = DARK["FG_DIM"]
+ACCENT = DARK["ACCENT"]
+ACCENT_HOVER = DARK["ACCENT_HOVER"]
+ACCENT_PRESSED = DARK["ACCENT_PRESSED"]
+ACCENT_FG = DARK["ACCENT_FG"]
+ACCENT_TEXT = DARK["ACCENT_TEXT"]
+ACCENT_DISABLED = DARK["ACCENT_DISABLED"]
+ACCENT_DISABLED_TEXT = DARK["ACCENT_DISABLED_TEXT"]
+BORDER = DARK["BORDER"]
+CONTROL_BORDER = DARK["CONTROL_BORDER"]
+CONTROL_BORDER_HOVER = DARK["CONTROL_BORDER_HOVER"]
+CONTROL_BORDER_PRESSED = DARK["CONTROL_BORDER_PRESSED"]
+FOCUS = DARK["FOCUS"]
+FOCUS_ON_FILL = DARK["FOCUS_ON_FILL"]
+OK = DARK["OK"]
+WARN = DARK["WARN"]
+DANGER = DARK["DANGER"]
+DANGER_HOVER = DARK["DANGER_HOVER"]
+DANGER_PRESSED = DARK["DANGER_PRESSED"]
+DANGER_FG = DARK["DANGER_FG"]
+DANGER_DISABLED = DARK["DANGER_DISABLED"]
+DANGER_DISABLED_TEXT = DARK["DANGER_DISABLED_TEXT"]
+INFO = DARK["INFO"]
+
+
+def system_prefers_dark() -> bool:
+    """Whether Windows' app mode is Dark (AppsUseLightTheme == 0).
+
+    Anything that prevents reading it -- not Windows, the value missing on
+    an older build, an unexpected type -- counts as dark, ISSControl's look
+    before a light palette existed.
+    """
+    if sys.platform != "win32":
+        return True
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _PERSONALIZE_KEY) as key:
+            value, _kind = winreg.QueryValueEx(key, "AppsUseLightTheme")
+    except (OSError, ImportError):
+        return True
+    return value == 0 if isinstance(value, int) else True
+
+
+def resolve_mode(choice: str) -> str:
+    """'light' or 'dark' for a theme setting value; anything else means system."""
+    if choice in PALETTES:
+        return choice
+    return "dark" if system_prefers_dark() else "light"
+
+
+def use_palette(mode: str) -> None:
+    """Make *mode*'s palette the active one (module-level names and LOG_COLORS)."""
+    module = globals()
+    module.update(PALETTES[mode])
+    module["IS_DARK"] = mode == "dark"
+    module["LOG_COLORS"] = _log_colors()
+
 
 FONT = ("Segoe UI", 10)
 FONT_BOLD = ("Segoe UI", 10, "bold")
@@ -76,8 +196,9 @@ _DWMWA_USE_IMMERSIVE_DARK_MODE = 20
 _DWMWA_USE_IMMERSIVE_DARK_MODE_OLD = 19
 
 
-def apply_dark_title_bar(window: tk.Misc) -> None:
-    """Ask the desktop window manager to draw this window's caption dark.
+def apply_title_bar(window: tk.Misc) -> None:
+    """Ask the desktop window manager to draw this window's caption to match
+    the active palette: dark for the dark palette, light otherwise.
 
     Supported from Windows 10 build 18985 onward; the attribute id changed
     during that period, so both are attempted. Failure is not worth reporting --
@@ -99,7 +220,7 @@ def apply_dark_title_bar(window: tk.Misc) -> None:
         hwnd = int(toplevel.wm_frame(), 16)
         if not hwnd:
             return
-        enabled = ctypes.c_int(1)
+        enabled = ctypes.c_int(1 if IS_DARK else 0)
         for attribute in (
             _DWMWA_USE_IMMERSIVE_DARK_MODE,
             _DWMWA_USE_IMMERSIVE_DARK_MODE_OLD,
@@ -180,8 +301,14 @@ def enable_dpi_awareness() -> None:
             pass
 
 
-def apply(root: tk.Tk) -> ttk.Style:
-    """Install the dark theme and return the configured style object."""
+def apply(root: tk.Tk, mode: str = "dark") -> ttk.Style:
+    """Install *mode*'s ("dark" or "light") palette and return the style object.
+
+    Safe to call again on a running app to switch palettes: ttk styles
+    update in place. Classic Tk widgets created before the switch keep the
+    colors they were created with, so their owners re-apply them.
+    """
+    use_palette(mode)
     style = ttk.Style(root)
     style.theme_use("clam")
 
@@ -255,17 +382,20 @@ def apply(root: tk.Tk) -> ttk.Style:
         bordercolor=ACCENT,
         lightcolor=ACCENT,
         darkcolor=ACCENT,
-        focuscolor=FOCUS,
+        focuscolor=FOCUS_ON_FILL,
         font=FONT_BOLD,
     )
+    accent_states = [
+        ("disabled", ACCENT_DISABLED),
+        ("pressed", ACCENT_PRESSED),
+        ("active", ACCENT_HOVER),
+    ]
     style.map(
         "Accent.TButton",
-        background=[
-            ("disabled", "#2c3f63"),
-            ("pressed", ACCENT_PRESSED),
-            ("active", ACCENT_HOVER),
-        ],
-        foreground=[("disabled", "#7f8894")],
+        background=accent_states,
+        lightcolor=accent_states,
+        darkcolor=accent_states,
+        foreground=[("disabled", ACCENT_DISABLED_TEXT)],
         bordercolor=[("focus", FOCUS)],
     )
 
@@ -276,17 +406,20 @@ def apply(root: tk.Tk) -> ttk.Style:
         bordercolor=DANGER,
         lightcolor=DANGER,
         darkcolor=DANGER,
-        focuscolor=FOCUS,
+        focuscolor=FOCUS_ON_FILL,
         font=FONT_BOLD,
     )
+    danger_states = [
+        ("disabled", DANGER_DISABLED),
+        ("pressed", DANGER_PRESSED),
+        ("active", DANGER_HOVER),
+    ]
     style.map(
         "Danger.TButton",
-        background=[
-            ("disabled", "#5c2c30"),
-            ("pressed", DANGER_PRESSED),
-            ("active", DANGER_HOVER),
-        ],
-        foreground=[("disabled", "#8a8f94")],
+        background=danger_states,
+        lightcolor=danger_states,
+        darkcolor=danger_states,
+        foreground=[("disabled", DANGER_DISABLED_TEXT)],
         bordercolor=[("focus", FOCUS)],
     )
 
@@ -404,12 +537,16 @@ def apply(root: tk.Tk) -> ttk.Style:
     return style
 
 
-# Colors used for log lines, keyed by the levels the log pane emits.
-LOG_COLORS = {
-    "info": FG,
-    "step": ACCENT_FG,
-    "warning": WARN,
-    "error": DANGER_FG,
-    "success": OK,
-    "muted": FG_MUTED,
-}
+def _log_colors() -> dict[str, str]:
+    """Colors used for log lines, keyed by the levels the log pane emits."""
+    return {
+        "info": FG,
+        "step": ACCENT_FG,
+        "warning": WARN,
+        "error": DANGER_FG,
+        "success": OK,
+        "muted": FG_MUTED,
+    }
+
+
+LOG_COLORS = _log_colors()

@@ -78,6 +78,9 @@ DEFAULT_SETTINGS = {
     # it's the one that adds a flag (--no-audio/--no-curtain).
     "audio": True,
     "curtain": True,
+    # "system" follows Windows' light/dark app mode; "light"/"dark" force
+    # one (#32).
+    "theme": "system",
 }
 
 # The field names the settings dialog (#14) writes as plain strings, each
@@ -89,6 +92,7 @@ _STRING_FIELDS = ("host", "user", "advertise", "hidpi", "decoder")
 # an unrecognized value would become an unrecognized --frontend flag for iss
 # to reject, not a graceful fallback the way a bad "advertise" string is.
 _FRONTEND_VALUES = ("desktop", "browser")
+_THEME_VALUES = ("system", "light", "dark")
 
 
 def app_data_dir() -> Path:
@@ -151,6 +155,9 @@ def load_settings() -> dict:
 
     if saved.get("frontend") in _FRONTEND_VALUES:
         settings["frontend"] = saved["frontend"]
+
+    if saved.get("theme") in _THEME_VALUES:
+        settings["theme"] = saved["theme"]
 
     for flag in ("audio", "curtain"):
         if isinstance(saved.get(flag), bool):

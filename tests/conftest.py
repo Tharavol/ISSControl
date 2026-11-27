@@ -65,11 +65,11 @@ def fake_keyring(monkeypatch: pytest.MonkeyPatch) -> dict:
 def headless_dialog(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     """Keep SettingsDialog withdrawn and off the real settings file.
 
-    apply_dark_title_bar() is the first thing after construction that would
+    apply_title_bar() is the first thing after construction that would
     let Tk map the dialog, so withdrawing there means it is never shown.
     grab_set() and centering both need a mapped window and are skipped.
     """
-    monkeypatch.setattr(theme, "apply_dark_title_bar", lambda window: window.withdraw())
+    monkeypatch.setattr(theme, "apply_title_bar", lambda window: window.withdraw())
     monkeypatch.setattr(settings_dialog.SettingsDialog, "grab_set", lambda self: None)
     monkeypatch.setattr(
         settings_dialog.SettingsDialog, "_center_on", lambda self, parent: None
