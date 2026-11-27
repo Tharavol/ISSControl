@@ -51,6 +51,13 @@ CONTROL_BORDER = "#70767e"
 CONTROL_BORDER_HOVER = "#858b94"
 CONTROL_BORDER_PRESSED = "#9aa0a8"
 
+# Keyboard focus ring for buttons and checkbuttons (#30). It has to stand
+# out at >= 3:1 from both the control's own fill (including the Accent and
+# Danger fills, in every enabled state) and the surface around it, so it
+# is the foreground color rather than an accent. Entries and comboboxes
+# keep ACCENT_FG for their focused outline instead.
+FOCUS = FG
+
 OK = "#4cc38a"
 WARN = "#e5a44b"
 DANGER = "#c93a48"
@@ -226,7 +233,9 @@ def apply(root: tk.Tk) -> ttk.Style:
         lightcolor=BG_RAISED,
         darkcolor=BG_RAISED,
         borderwidth=1,
-        focuscolor=BG_RAISED,
+        focuscolor=FOCUS,
+        focusthickness=1,
+        focussolid=True,
         relief="flat",
         padding=(14, 8),
     )
@@ -236,7 +245,7 @@ def apply(root: tk.Tk) -> ttk.Style:
         lightcolor=[("disabled", BG), ("pressed", BG_ACTIVE), ("active", BG_HOVER)],
         darkcolor=[("disabled", BG), ("pressed", BG_ACTIVE), ("active", BG_HOVER)],
         foreground=[("disabled", FG_DIM)],
-        bordercolor=[("focus", ACCENT_FG)],
+        bordercolor=[("focus", FOCUS)],
     )
 
     style.configure(
@@ -246,7 +255,7 @@ def apply(root: tk.Tk) -> ttk.Style:
         bordercolor=ACCENT,
         lightcolor=ACCENT,
         darkcolor=ACCENT,
-        focuscolor=ACCENT,
+        focuscolor=FOCUS,
         font=FONT_BOLD,
     )
     style.map(
@@ -257,6 +266,7 @@ def apply(root: tk.Tk) -> ttk.Style:
             ("active", ACCENT_HOVER),
         ],
         foreground=[("disabled", "#7f8894")],
+        bordercolor=[("focus", FOCUS)],
     )
 
     style.configure(
@@ -266,7 +276,7 @@ def apply(root: tk.Tk) -> ttk.Style:
         bordercolor=DANGER,
         lightcolor=DANGER,
         darkcolor=DANGER,
-        focuscolor=DANGER,
+        focuscolor=FOCUS,
         font=FONT_BOLD,
     )
     style.map(
@@ -277,6 +287,7 @@ def apply(root: tk.Tk) -> ttk.Style:
             ("active", DANGER_HOVER),
         ],
         foreground=[("disabled", "#8a8f94")],
+        bordercolor=[("focus", FOCUS)],
     )
 
     style.configure("Link.TButton", background=BG, borderwidth=0, padding=(6, 4))
@@ -336,6 +347,9 @@ def apply(root: tk.Tk) -> ttk.Style:
         upperbordercolor=CONTROL_BORDER,
         lowerbordercolor=CONTROL_BORDER,
         indicatormargin=(0, 0, 6, 0),
+        focuscolor=FOCUS,
+        focusthickness=1,
+        focussolid=True,
     )
     style.map(
         "TCheckbutton",

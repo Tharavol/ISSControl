@@ -122,3 +122,48 @@ class TestNonTextContrast:
 
     def test_log_pane_outline(self) -> None:
         assert contrast(theme.CONTROL_BORDER, theme.BG) >= NON_TEXT_MIN
+
+
+class TestFocusIndicator:
+    """The focus ring must differ at 3:1 from the control fill and the surface (#30)."""
+
+    @pytest.mark.parametrize(
+        "style_name", ["TButton", "Accent.TButton", "Danger.TButton", "TCheckbutton"]
+    )
+    @pytest.mark.parametrize("state", [None, "active", "pressed"])
+    def test_ring_against_fill(self, root, style_name: str, state: str | None) -> None:
+        style = ttk.Style(root)
+        ring = style.lookup(style_name, "focuscolor")
+        if style_name == "TCheckbutton":
+            # The checkbutton ring surrounds its label, drawn on the window.
+            fill = style.lookup(style_name, "background")
+        else:
+            fill = _state_color(style, style_name, "background", state)
+
+        assert contrast(ring, fill) >= NON_TEXT_MIN, (style_name, state)
+
+    @pytest.mark.parametrize(
+        "style_name", ["TButton", "Accent.TButton", "Danger.TButton", "TCheckbutton"]
+    )
+    @pytest.mark.parametrize("surface_name", ["BG", "BG_RAISED"])
+    def test_ring_against_surface(self, root, style_name: str, surface_name: str) -> None:
+        ring = ttk.Style(root).lookup(style_name, "focuscolor")
+
+        assert contrast(ring, getattr(theme, surface_name)) >= NON_TEXT_MIN
+
+    @pytest.mark.parametrize("style_name", ["TButton", "Accent.TButton", "Danger.TButton"])
+    def test_button_border_turns_focus_color(self, root, style_name: str) -> None:
+        border = _state_color(ttk.Style(root), style_name, "bordercolor", "focus")
+
+        assert border == ttk.Style(root).lookup(style_name, "focuscolor")
+
+    @pytest.mark.parametrize("style_name", ["TEntry", "TCombobox"])
+    @pytest.mark.parametrize("surface_name", ["BG", "BG_RAISED", "BG_INPUT"])
+    def test_field_focus_outline(self, root, style_name: str, surface_name: str) -> None:
+        border = _state_color(ttk.Style(root), style_name, "bordercolor", "focus")
+
+        assert contrast(border, getattr(theme, surface_name)) >= NON_TEXT_MIN
+
+    def test_buttons_use_a_solid_ring(self, root) -> None:
+        # focussolid is honored from Tk 8.6.11 on; earlier Tk draws a dotted ring.
+        assert str(ttk.Style(root).lookup("TButton", "focussolid")) in ("1", "True", "true")

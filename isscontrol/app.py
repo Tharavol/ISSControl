@@ -226,7 +226,9 @@ class App(ttk.Frame):
             borderwidth=0,
             highlightthickness=1,
             highlightbackground=theme.CONTROL_BORDER,
-            highlightcolor=theme.CONTROL_BORDER,
+            # Focused (clicked into, or tabbed to for keyboard scrolling
+            # and copying): outlined like a focused entry (#30).
+            highlightcolor=theme.ACCENT_FG,
             font=theme.FONT_MONO,
             padx=10,
             pady=8,

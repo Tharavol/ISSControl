@@ -27,6 +27,13 @@ All notable changes to this project are documented here. The format follows
   (lighter on hover/press). Checkbuttons are themed instead of clam's
   white box, with an accent fill when ticked, and no longer flash light on
   hover. Separators keep the subtler decorative border color.
+- **Keyboard focus invisible on some controls** (#30). Buttons drew
+  their focus ring in their own fill color, so it never showed. Buttons
+  (including Accent and Danger) and checkbuttons now draw a solid ring in
+  the foreground color, and focused buttons' outlines switch to it too:
+  at least 3.9:1 against every enabled fill and over 10:1 against the
+  window and card surfaces. The log pane gets the same accent outline as
+  a focused entry when it has focus.
 - **"Clear stored password" no longer deletes immediately** (#24). The
   button now only marks the stored credential for removal and the status
   line reads "will be cleared on Save"; the credential is deleted when Save
