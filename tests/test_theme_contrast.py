@@ -188,3 +188,25 @@ class TestPalettes:
         assert theme.IS_DARK is (palette == "dark")
         assert theme.LOG_COLORS["info"] == theme.PALETTES[palette]["FG"]
         assert ttk.Style(root).lookup("TFrame", "background") == theme.BG
+
+
+class TestCardWidgets:
+    """Link and disabled-button styling on cards (#35)."""
+
+    @pytest.mark.parametrize("state", [None, "active"])
+    def test_link_text_on_card(self, root, state: str | None) -> None:
+        style = ttk.Style(root)
+        foreground = _state_color(style, "Link.TButton", "foreground", state)
+        background = _state_color(style, "Link.TButton", "background", state)
+
+        assert background == theme.BG_RAISED
+        assert contrast(foreground, background) >= TEXT_MIN
+
+    def test_link_is_underlined(self, root) -> None:
+        assert "underline" in str(ttk.Style(root).lookup("Link.TButton", "font"))
+
+    def test_disabled_button_keeps_card_fill(self, root) -> None:
+        style = ttk.Style(root)
+        disabled = style.lookup("TButton", "background", ("disabled",))
+
+        assert disabled == theme.BG_RAISED

@@ -25,6 +25,9 @@ All notable changes to this project are documented here. The format follows
   scrollbar thumbs and focus rings -- checked numerically for both
   palettes by the test suite. The title bar follows the active palette,
   and switching applies immediately without a restart.
+- **Log pane context menu** (#35): right-click (or the Menu key /
+  Shift+F10) for Copy, Select all, Clear, and Save as...; Ctrl+A selects
+  the whole log.
 - **Enter saves the Settings dialog** (#25), matching Escape for Cancel.
   When a button has keyboard focus, Enter activates that button instead,
   so Enter on a focused Cancel still cancels.
@@ -36,6 +39,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Card widget styling** (#35). The browser-frontend link now uses the
+  card's own background with underlined accent text (hover: foreground
+  color) instead of a window-colored block inside the card. Disabled
+  buttons keep the raised fill with a dimmed outline instead of dropping
+  to the window color, which looked like a hole in the install card.
+  Selected log text is now drawn in the selection colors rather than
+  keeping its level color.
 - **Accent and Danger button text contrast below 4.5:1** (#28). White on
   the old fills measured 3.24:1 (Accent) and 3.16:1 (Danger), lower on
   hover. The fills are now #2563d0 (5.56:1; hover 4.89:1, pressed 6.65:1)

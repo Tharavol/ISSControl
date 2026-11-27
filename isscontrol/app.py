@@ -32,7 +32,7 @@ import threading
 import tkinter as tk
 import webbrowser
 from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from . import __version__, theme
 from .iss_install import NotInstalledError
@@ -260,6 +260,12 @@ class App(ttk.Frame):
         self._log.configure(yscrollcommand=scrollbar.set)
 
         self._style_log()
+        # Right-click (or the Menu key / Shift+F10) opens Copy / Select all /
+        # Clear / Save as... (#35). Ctrl+A selects everything, which Tk's
+        # Text does not do on its own on Windows.
+        for sequence in ("<Button-3>", "<App>", "<Shift-F10>"):
+            self._log.bind(sequence, self._show_log_menu)
+        self._log.bind("<Control-a>", lambda _event: self._select_all_log() or "break")
         self._append_log("muted", "Ready.")
 
     def _style_log(self) -> None:
@@ -277,6 +283,10 @@ class App(ttk.Frame):
         )
         for level, color in theme.LOG_COLORS.items():
             self._log.tag_configure(level, foreground=color)
+        # Selection above the level tags, so selected text is drawn in
+        # selectforeground rather than keeping its level color on the
+        # selection fill.
+        self._log.tag_raise("sel")
 
     # ---- Settings -----------------------------------------------------------
 
@@ -529,6 +539,78 @@ class App(ttk.Frame):
         return True
 
     # ---- Log ------------------------------------------------------------------
+
+    def _build_log_menu(self) -> tk.Menu:
+        """A fresh context menu, so it picks up the active palette."""
+        menu = tk.Menu(
+            self._log,
+            tearoff=False,
+            background=theme.BG_RAISED,
+            foreground=theme.FG,
+            activebackground=theme.ACCENT,
+            activeforeground=theme.ACCENT_TEXT,
+            disabledforeground=theme.FG_DIM,
+            borderwidth=1,
+            relief="solid",
+        )
+        has_selection = bool(self._log.tag_ranges("sel"))
+        menu.add_command(
+            label="Copy",
+            accelerator="Ctrl+C",
+            command=self._copy_log_selection,
+            state="normal" if has_selection else "disabled",
+        )
+        menu.add_command(
+            label="Select all", accelerator="Ctrl+A", command=self._select_all_log
+        )
+        menu.add_separator()
+        menu.add_command(label="Clear", command=self._clear_log)
+        menu.add_command(label="Save as...", command=self._save_log_as)
+        return menu
+
+    def _show_log_menu(self, event: tk.Event) -> str:
+        menu = self._build_log_menu()
+        if event.x_root or event.y_root:
+            x, y = event.x_root, event.y_root
+        else:  # keyboard-invoked: open at the log's top-left corner
+            x, y = self._log.winfo_rootx() + 10, self._log.winfo_rooty() + 10
+        try:
+            menu.tk_popup(x, y)
+        finally:
+            menu.grab_release()
+        return "break"
+
+    def _copy_log_selection(self) -> None:
+        if not self._log.tag_ranges("sel"):
+            return
+        self.root.clipboard_clear()
+        self.root.clipboard_append(self._log.get("sel.first", "sel.last"))
+
+    def _select_all_log(self) -> None:
+        self._log.tag_add("sel", "1.0", "end-1c")
+
+    def _clear_log(self) -> None:
+        self._log.configure(state="normal")
+        self._log.delete("1.0", "end")
+        self._log.configure(state="disabled")
+
+    def _log_text(self) -> str:
+        return self._log.get("1.0", "end-1c")
+
+    def _save_log_as(self) -> None:
+        path = filedialog.asksaveasfilename(
+            parent=self.root,
+            title="Save log as",
+            defaultextension=".log",
+            initialfile="isscontrol.log",
+            filetypes=[("Log files", "*.log"), ("Text files", "*.txt"), ("All files", "*.*")],
+        )
+        if not path:
+            return
+        try:
+            Path(path).write_text(self._log_text(), encoding="utf-8")
+        except OSError as error:
+            messagebox.showerror("Couldn't save the log", str(error), parent=self.root)
 
     def _append_log(self, level: str, message: str) -> None:
         self._log.configure(state="normal")

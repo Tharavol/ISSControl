@@ -164,3 +164,59 @@ def _tooltip_for(widget):
     tip = tooltip_for(widget)
     assert tip is not None, widget
     return tip
+
+
+class TestLogMenu:
+    def test_menu_entries(self, main_app) -> None:
+        menu = main_app._build_log_menu()
+        labels = [
+            menu.entrycget(i, "label")
+            for i in range(menu.index("end") + 1)
+            if menu.type(i) == "command"
+        ]
+
+        assert labels == ["Copy", "Select all", "Clear", "Save as..."]
+
+    def test_copy_disabled_without_selection(self, main_app) -> None:
+        menu = main_app._build_log_menu()
+
+        assert str(menu.entrycget(0, "state")) == "disabled"
+
+    def test_select_all_then_copy(self, main_app, monkeypatch) -> None:
+        # Never touch the real system clipboard.
+        copied: list[str] = []
+        monkeypatch.setattr(main_app.root, "clipboard_clear", lambda: copied.clear())
+        monkeypatch.setattr(main_app.root, "clipboard_append", copied.append)
+        main_app._append_log("info", "second line")
+
+        main_app._select_all_log()
+        assert str(main_app._build_log_menu().entrycget(0, "state")) == "normal"
+        main_app._copy_log_selection()
+
+        assert copied == ["Ready.\nsecond line\n"]
+
+    def test_clear_empties_the_log(self, main_app) -> None:
+        main_app._clear_log()
+
+        assert main_app._log_text() == ""
+        assert str(main_app._log.cget("state")) == "disabled"
+
+    def test_save_as_writes_the_log(self, main_app, monkeypatch, tmp_path) -> None:
+        target = tmp_path / "out.log"
+        monkeypatch.setattr(
+            app_module.filedialog, "asksaveasfilename", lambda **kwargs: str(target)
+        )
+
+        main_app._save_log_as()
+
+        assert target.read_text(encoding="utf-8") == "Ready.\n"
+
+    def test_save_as_cancelled_writes_nothing(self, main_app, monkeypatch, tmp_path) -> None:
+        monkeypatch.setattr(app_module.filedialog, "asksaveasfilename", lambda **kwargs: "")
+
+        main_app._save_log_as()
+
+        assert list(tmp_path.iterdir()) == []
+
+    def test_right_click_is_bound(self, main_app) -> None:
+        assert main_app._log.bind("<Button-3>")

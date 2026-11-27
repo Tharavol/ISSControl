@@ -368,11 +368,14 @@ def apply(root: tk.Tk, mode: str = "dark") -> ttk.Style:
     )
     style.map(
         "TButton",
-        background=[("disabled", BG), ("pressed", BG_ACTIVE), ("active", BG_HOVER)],
-        lightcolor=[("disabled", BG), ("pressed", BG_ACTIVE), ("active", BG_HOVER)],
-        darkcolor=[("disabled", BG), ("pressed", BG_ACTIVE), ("active", BG_HOVER)],
+        # Disabled keeps the raised fill rather than dropping to BG: on a
+        # card (the Update button) BG read as a hole cut in the card (#35).
+        # The dimmed outline and text carry the disabled state instead.
+        background=[("pressed", BG_ACTIVE), ("active", BG_HOVER)],
+        lightcolor=[("pressed", BG_ACTIVE), ("active", BG_HOVER)],
+        darkcolor=[("pressed", BG_ACTIVE), ("active", BG_HOVER)],
         foreground=[("disabled", FG_DIM)],
-        bordercolor=[("focus", FOCUS)],
+        bordercolor=[("disabled", BORDER), ("focus", FOCUS)],
     )
 
     style.configure(
@@ -423,8 +426,29 @@ def apply(root: tk.Tk, mode: str = "dark") -> ttk.Style:
         bordercolor=[("focus", FOCUS)],
     )
 
-    style.configure("Link.TButton", background=BG, borderwidth=0, padding=(6, 4))
-    style.map("Link.TButton", background=[("active", BG_HOVER)])
+    # A link sitting on a card (the browser-frontend URL): card background
+    # in every state, accent underlined text, FG on hover (#35). The hand
+    # cursor is set on the widget itself; ttk styles cannot carry one.
+    style.configure(
+        "Link.TButton",
+        background=BG_RAISED,
+        foreground=ACCENT_FG,
+        bordercolor=BG_RAISED,
+        lightcolor=BG_RAISED,
+        darkcolor=BG_RAISED,
+        font=(*FONT, "underline"),
+        borderwidth=0,
+        padding=(2, 2),
+    )
+    link_states = [("pressed", BG_RAISED), ("active", BG_RAISED)]
+    style.map(
+        "Link.TButton",
+        background=link_states,
+        lightcolor=link_states,
+        darkcolor=link_states,
+        foreground=[("pressed", FG), ("active", FG)],
+        bordercolor=[("focus", BG_RAISED)],
+    )
 
     # ---- Inputs -------------------------------------------------------------
     style.configure(
