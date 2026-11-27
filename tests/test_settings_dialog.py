@@ -134,3 +134,11 @@ def _descendants(widget):
     for child in widget.winfo_children():
         yield child
         yield from _descendants(child)
+
+
+class TestLabels:
+    def test_frontend_is_labelled_without_jargon(self, dialog) -> None:
+        labels = [w.cget("text") for w in _descendants(dialog) if isinstance(w, ttk.Label)]
+
+        assert "Open session in" in labels
+        assert "Frontend" not in labels

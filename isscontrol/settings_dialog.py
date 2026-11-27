@@ -188,7 +188,7 @@ class SettingsDialog(tk.Toplevel):
         row = self._combo_row(
             outer,
             row,
-            "Frontend",
+            "Open session in",
             self._frontend,
             FRONTEND_OPTIONS,
             "Native opens iss's own window(s) as soon as it connects. Browser\n"

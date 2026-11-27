@@ -34,6 +34,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **"Frontend" setting renamed "Open session in"** (#36), with the same
+  Native window / Browser tab choices. The stored `frontend` value is
+  unchanged.
 - **Small and monospace text raised from 9pt to 10pt** (#34): status
   lines, hints and the log pane now match the 10pt body text.
 
