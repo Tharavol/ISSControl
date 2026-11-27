@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import pytest
+
+from isscontrol import iss_credentials
 from isscontrol.settings import DEFAULT_SETTINGS
-from isscontrol.settings_dialog import describe_connection
+from isscontrol.settings_dialog import SettingsDialog, describe_connection
 
 
 class TestDescribeConnection:
@@ -47,3 +50,49 @@ class TestDescribeConnection:
 
         assert "audio off" in summary
         assert "curtain off" in summary
+
+
+@pytest.fixture
+def dialog(root, fake_keyring, headless_dialog):
+    """A SettingsDialog for mac.local/me, with a password already stored."""
+    fake_keyring[(iss_credentials.SERVICE_NAME, "me@mac.local")] = "stored-secret"
+    settings = {**DEFAULT_SETTINGS, "host": "mac.local", "user": "me"}
+    window = SettingsDialog(root, settings)
+    assert window.wm_state() == "withdrawn"
+    yield window
+    if window.winfo_exists():
+        window.destroy()
+
+
+class TestClearStoredPassword:
+    def test_clear_does_not_delete_immediately(self, dialog, fake_keyring) -> None:
+        dialog._clear_password()
+
+        assert iss_credentials.get_password("mac.local", "me") == "stored-secret"
+        assert "cleared on Save" in dialog._password_status.cget("text")
+
+    def test_cancel_after_clear_keeps_stored_password(self, dialog) -> None:
+        dialog._clear_password()
+        dialog._cancel()
+
+        assert dialog.result is None
+        assert iss_credentials.get_password("mac.local", "me") == "stored-secret"
+
+    def test_save_after_clear_removes_it(self, dialog) -> None:
+        dialog._clear_password()
+        dialog._save()
+
+        assert dialog.result is not None
+        assert iss_credentials.get_password("mac.local", "me") is None
+
+    def test_new_password_typed_after_clear_is_stored(self, dialog) -> None:
+        dialog._clear_password()
+        dialog._password.set("new-secret")
+        dialog._save()
+
+        assert iss_credentials.get_password("mac.local", "me") == "new-secret"
+
+    def test_save_without_clear_keeps_stored_password(self, dialog) -> None:
+        dialog._save()
+
+        assert iss_credentials.get_password("mac.local", "me") == "stored-secret"

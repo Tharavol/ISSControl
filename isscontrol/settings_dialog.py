@@ -137,6 +137,10 @@ class SettingsDialog(tk.Toplevel):
         self._decoder = tk.StringVar(value=settings.get("decoder", "auto"))
         self._audio = tk.BooleanVar(value=settings.get("audio", True))
         self._curtain = tk.BooleanVar(value=settings.get("curtain", True))
+        # The (host, user) pair "Clear stored password" was pressed for, or
+        # None. Clearing is deferred to Save (#24) so Cancel leaves the stored
+        # credential exactly as it was.
+        self._clear_target: tuple[str, str] | None = None
 
         self._build()
         theme.apply_dark_title_bar(self)
@@ -318,24 +322,33 @@ class SettingsDialog(tk.Toplevel):
 
     # ---- Behavior ---------------------------------------------------------
 
+    def _current_pair(self) -> tuple[str, str]:
+        return self._host.get().strip(), self._user.get().strip()
+
     def _refresh_password_status(self) -> None:
-        stored = iss_credentials.get_password(self._host.get().strip(), self._user.get().strip())
-        text = (
-            "A password is stored for this host/user. Leave the field blank to keep it."
-            if stored
-            else "No password stored. Leave the field blank to keep asking in the browser form."
-        )
+        host, user = self._current_pair()
+        if self._clear_target is not None and self._clear_target == (host, user):
+            text = "The stored password will be cleared on Save. Cancel keeps it."
+        elif iss_credentials.get_password(host, user):
+            text = "A password is stored for this host/user. Leave the field blank to keep it."
+        else:
+            text = (
+                "No password stored. Leave the field blank to keep asking in the browser form."
+            )
         self._password_status.configure(text=text)
 
     def _clear_password(self) -> None:
-        iss_credentials.delete_password(self._host.get().strip(), self._user.get().strip())
+        # Only marks the credential for removal -- nothing is deleted until
+        # Save, so Cancel (or closing the dialog) undoes this (#24).
+        self._clear_target = self._current_pair()
         self._password.set("")
         self._refresh_password_status()
 
     def _save(self) -> None:
-        host = self._host.get().strip()
-        user = self._user.get().strip()
+        host, user = self._current_pair()
         password = self._password.get()
+        if self._clear_target is not None:
+            iss_credentials.delete_password(*self._clear_target)
         if password:
             iss_credentials.set_password(host, user, password)
 

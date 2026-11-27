@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- **"Clear stored password" no longer deletes immediately** (#24). The
+  button now only marks the stored credential for removal and the status
+  line reads "will be cleared on Save"; the credential is deleted when Save
+  is pressed, and Cancel (or closing the dialog) leaves it intact.
+
 ## [1.3.2] - 2026-08-23
 
 ### Fixed
