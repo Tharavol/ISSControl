@@ -189,8 +189,8 @@ def use_palette(mode: str) -> None:
 FONT = ("Segoe UI", 10)
 FONT_BOLD = ("Segoe UI", 10, "bold")
 FONT_TITLE = ("Segoe UI Semibold", 15)
-FONT_SMALL = ("Segoe UI", 9)
-FONT_MONO = ("Cascadia Mono", 9)
+FONT_SMALL = ("Segoe UI", 10)
+FONT_MONO = ("Cascadia Mono", 10)
 
 _DWMWA_USE_IMMERSIVE_DARK_MODE = 20
 _DWMWA_USE_IMMERSIVE_DARK_MODE_OLD = 19

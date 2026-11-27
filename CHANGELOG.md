@@ -29,6 +29,11 @@ All notable changes to this project are documented here. The format follows
   When a button has keyboard focus, Enter activates that button instead,
   so Enter on a focused Cancel still cancels.
 
+### Changed
+
+- **Small and monospace text raised from 9pt to 10pt** (#34): status
+  lines, hints and the log pane now match the 10pt body text.
+
 ### Fixed
 
 - **Accent and Danger button text contrast below 4.5:1** (#28). White on

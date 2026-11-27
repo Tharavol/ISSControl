@@ -69,3 +69,9 @@ class TestThemeChoices:
         assert [value for _label, value in settings_dialog.THEME_OPTIONS] == list(
             theme.THEME_CHOICES
         )
+
+
+class TestFonts:
+    def test_no_text_smaller_than_10pt(self) -> None:
+        for name in ("FONT", "FONT_BOLD", "FONT_SMALL", "FONT_MONO", "FONT_TITLE"):
+            assert getattr(theme, name)[1] >= 10, name
