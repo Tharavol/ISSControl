@@ -42,7 +42,14 @@ ACCENT_PRESSED = "#1f57bd"
 ACCENT_FG = "#4a8cff"
 ACCENT_TEXT = "#ffffff"
 
+# BORDER is decorative (separators). CONTROL_BORDER outlines interactive
+# controls -- entries, comboboxes, checkbox indicators, button edges, the
+# log pane -- and fills scrollbar thumbs, so it has to reach 3:1 against
+# every surface a control sits on (#29): 3.68:1 on BG, 3.27:1 on BG_RAISED.
 BORDER = "#33373d"
+CONTROL_BORDER = "#70767e"
+CONTROL_BORDER_HOVER = "#858b94"
+CONTROL_BORDER_PRESSED = "#9aa0a8"
 
 OK = "#4cc38a"
 WARN = "#e5a44b"
@@ -215,7 +222,9 @@ def apply(root: tk.Tk) -> ttk.Style:
         "TButton",
         background=BG_RAISED,
         foreground=FG,
-        bordercolor=BORDER,
+        bordercolor=CONTROL_BORDER,
+        lightcolor=BG_RAISED,
+        darkcolor=BG_RAISED,
         borderwidth=1,
         focuscolor=BG_RAISED,
         relief="flat",
@@ -224,6 +233,8 @@ def apply(root: tk.Tk) -> ttk.Style:
     style.map(
         "TButton",
         background=[("disabled", BG), ("pressed", BG_ACTIVE), ("active", BG_HOVER)],
+        lightcolor=[("disabled", BG), ("pressed", BG_ACTIVE), ("active", BG_HOVER)],
+        darkcolor=[("disabled", BG), ("pressed", BG_ACTIVE), ("active", BG_HOVER)],
         foreground=[("disabled", FG_DIM)],
         bordercolor=[("focus", ACCENT_FG)],
     )
@@ -233,6 +244,8 @@ def apply(root: tk.Tk) -> ttk.Style:
         background=ACCENT,
         foreground=ACCENT_TEXT,
         bordercolor=ACCENT,
+        lightcolor=ACCENT,
+        darkcolor=ACCENT,
         focuscolor=ACCENT,
         font=FONT_BOLD,
     )
@@ -251,6 +264,8 @@ def apply(root: tk.Tk) -> ttk.Style:
         background=DANGER,
         foreground=ACCENT_TEXT,
         bordercolor=DANGER,
+        lightcolor=DANGER,
+        darkcolor=DANGER,
         focuscolor=DANGER,
         font=FONT_BOLD,
     )
@@ -273,9 +288,9 @@ def apply(root: tk.Tk) -> ttk.Style:
         fieldbackground=BG_INPUT,
         foreground=FG,
         insertcolor=FG,
-        bordercolor=BORDER,
-        lightcolor=BORDER,
-        darkcolor=BORDER,
+        bordercolor=CONTROL_BORDER,
+        lightcolor=CONTROL_BORDER,
+        darkcolor=CONTROL_BORDER,
         borderwidth=1,
         padding=6,
     )
@@ -287,9 +302,9 @@ def apply(root: tk.Tk) -> ttk.Style:
         background=BG_RAISED,
         foreground=FG,
         arrowcolor=FG_MUTED,
-        bordercolor=BORDER,
-        lightcolor=BORDER,
-        darkcolor=BORDER,
+        bordercolor=CONTROL_BORDER,
+        lightcolor=CONTROL_BORDER,
+        darkcolor=CONTROL_BORDER,
         borderwidth=1,
         padding=6,
     )
@@ -308,6 +323,34 @@ def apply(root: tk.Tk) -> ttk.Style:
         arrowcolor=[("active", FG)],
     )
 
+    # ---- Checkbuttons -------------------------------------------------------
+    # Unstyled, clam draws a white indicator box and flashes the whole row
+    # light on hover. The box gets an input-colored fill with a
+    # CONTROL_BORDER outline, and turns accent-filled when ticked.
+    style.configure(
+        "TCheckbutton",
+        background=BG,
+        foreground=FG,
+        indicatorbackground=BG_INPUT,
+        indicatorforeground=ACCENT_TEXT,
+        upperbordercolor=CONTROL_BORDER,
+        lowerbordercolor=CONTROL_BORDER,
+        indicatormargin=(0, 0, 6, 0),
+    )
+    style.map(
+        "TCheckbutton",
+        background=[("active", BG), ("disabled", BG)],
+        foreground=[("disabled", FG_DIM)],
+        indicatorbackground=[
+            ("disabled", BG),
+            ("selected", "active", ACCENT_HOVER),
+            ("selected", ACCENT),
+            ("active", BG_HOVER),
+        ],
+        upperbordercolor=[("disabled", BORDER), ("selected", ACCENT)],
+        lowerbordercolor=[("disabled", BORDER), ("selected", ACCENT)],
+    )
+
     # ---- Progress and separators -------------------------------------------
     style.configure(
         "TProgressbar",
@@ -324,17 +367,24 @@ def apply(root: tk.Tk) -> ttk.Style:
     # ---- Scrollbars ---------------------------------------------------------
     style.configure(
         "Vertical.TScrollbar",
-        background=BG_RAISED,
+        # The thumb (and the arrow buttons, which clam draws with the same
+        # colors) is CONTROL_BORDER so it reads at 3:1 against the trough
+        # (#29); the arrows are drawn in the window color on top of it.
+        background=CONTROL_BORDER,
+        lightcolor=CONTROL_BORDER,
+        darkcolor=CONTROL_BORDER,
         troughcolor=BG,
         bordercolor=BG,
-        arrowcolor=FG_MUTED,
+        arrowcolor=BG,
         borderwidth=0,
         width=12,
     )
+    thumb_states = [("pressed", CONTROL_BORDER_PRESSED), ("active", CONTROL_BORDER_HOVER)]
     style.map(
         "Vertical.TScrollbar",
-        background=[("pressed", BG_ACTIVE), ("active", BG_HOVER)],
-        arrowcolor=[("active", FG)],
+        background=thumb_states,
+        lightcolor=thumb_states,
+        darkcolor=thumb_states,
     )
 
     return style

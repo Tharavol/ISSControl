@@ -19,6 +19,14 @@ All notable changes to this project are documented here. The format follows
   and #c93a48 (5.02:1; hover 4.87:1, pressed 6.16:1). The previous brighter
   blue and red stay in use as text colors on dark surfaces (log lines,
   status labels, focus outlines), where the darker fills would fall short.
+- **Control outlines, checkboxes and scrollbars hard to see** (#29).
+  Entry, combobox and button outlines measured about 1.1-1.7:1 against
+  their surfaces. A new control-border color (#70767e: 3.68:1 on the
+  window, 3.27:1 on cards) now outlines entries, comboboxes, buttons,
+  checkbox indicators and the log pane, and fills scrollbar thumbs
+  (lighter on hover/press). Checkbuttons are themed instead of clam's
+  white box, with an accent fill when ticked, and no longer flash light on
+  hover. Separators keep the subtler decorative border color.
 - **"Clear stored password" no longer deletes immediately** (#24). The
   button now only marks the stored credential for removal and the status
   line reads "will be cleared on Save"; the credential is deleted when Save

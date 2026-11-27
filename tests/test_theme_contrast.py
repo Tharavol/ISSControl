@@ -38,8 +38,12 @@ def contrast(a: str, b: str) -> float:
 def _state_color(style: ttk.Style, name: str, option: str, state: str | None) -> str:
     """The color *option* resolves to for *name* in *state* (None = normal)."""
     if state is not None:
-        for spec, value in style.map(name, option):
-            states = spec.split() if isinstance(spec, str) else list(spec)
+        for *spec, value in style.map(name, option):
+            # Tk returns each entry either as (states..., value) or as
+            # ((states...), value) depending on the Python/Tk version.
+            states = [
+                s for part in spec for s in (part.split() if isinstance(part, str) else part)
+            ]
             if states == [state]:
                 return str(value)
         raise AssertionError(f"{name} has no {option} mapping for {state!r}")
@@ -82,3 +86,39 @@ class TestSurfaceText:
 
     def test_selected_text(self) -> None:
         assert contrast(theme.ACCENT_TEXT, theme.ACCENT) >= TEXT_MIN
+
+
+class TestNonTextContrast:
+    @pytest.mark.parametrize("style_name", ["TEntry", "TCombobox", "TButton"])
+    @pytest.mark.parametrize("surface_name", ["BG", "BG_RAISED"])
+    def test_control_outline(self, root, style_name: str, surface_name: str) -> None:
+        border = ttk.Style(root).lookup(style_name, "bordercolor")
+
+        assert contrast(border, getattr(theme, surface_name)) >= NON_TEXT_MIN
+
+    @pytest.mark.parametrize("option", ["upperbordercolor", "lowerbordercolor"])
+    @pytest.mark.parametrize("state", [None, "selected"])
+    def test_checkbox_indicator_outline(self, root, option: str, state: str | None) -> None:
+        border = _state_color(ttk.Style(root), "TCheckbutton", option, state)
+
+        assert contrast(border, theme.BG) >= NON_TEXT_MIN
+
+    def test_checkbox_tick_on_selected_fill(self, root) -> None:
+        style = ttk.Style(root)
+        fill = _state_color(style, "TCheckbutton", "indicatorbackground", "selected")
+        tick = style.lookup("TCheckbutton", "indicatorforeground")
+
+        assert contrast(tick, fill) >= NON_TEXT_MIN
+
+    @pytest.mark.parametrize("state", [None, "active", "pressed"])
+    def test_scrollbar_thumb_against_trough(self, root, state: str | None) -> None:
+        style = ttk.Style(root)
+        thumb = _state_color(style, "Vertical.TScrollbar", "background", state)
+        trough = style.lookup("Vertical.TScrollbar", "troughcolor")
+
+        assert contrast(thumb, trough) >= NON_TEXT_MIN
+        arrow = style.lookup("Vertical.TScrollbar", "arrowcolor")
+        assert contrast(arrow, thumb) >= NON_TEXT_MIN
+
+    def test_log_pane_outline(self) -> None:
+        assert contrast(theme.CONTROL_BORDER, theme.BG) >= NON_TEXT_MIN
