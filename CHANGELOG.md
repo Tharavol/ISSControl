@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Hover tooltips** (#31). A shared tooltip helper (`isscontrol/tooltip.py`)
+  shows a one-line hint after about half a second of hover, hides on
+  leave, click or key press, and uses the active theme's colors. Start,
+  Stop, Settings, Update and the browser link describe what they do, and
+  when disabled say why instead (for example "iss is not running", "Stop
+  iss first", "already up to date"). Audio, Curtain and "Clear stored
+  password" in Settings have hints too.
 - **Light theme, and a Theme setting that follows Windows by default**
   (#32). Settings has a new Theme choice: Match Windows (the default),
   Light, or Dark, saved with the other settings. Match Windows reads

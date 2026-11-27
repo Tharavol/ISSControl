@@ -13,6 +13,7 @@ from isscontrol.iss_install import InstalledInfo
 from isscontrol.iss_locate import IssNotFoundError
 from isscontrol.iss_update import UpdateState, UpdateStatus
 from isscontrol.settings import DEFAULT_SETTINGS
+from isscontrol.tooltip import tooltip_for
 
 
 class _FakeProcess:
@@ -126,3 +127,40 @@ class TestApplyTheme:
             )
         finally:
             app_module.theme.apply(root, "dark")
+
+
+class TestUpdateTooltip:
+    def test_explains_why_disabled_while_running(self, main_app) -> None:
+        main_app._apply_update_status(_update_available())
+        _run_fake_iss(main_app)
+
+        assert "Stop iss" in main_app._update_tooltip()
+
+    def test_explains_up_to_date(self, main_app) -> None:
+        main_app._apply_update_status(
+            UpdateStatus(UpdateState.UP_TO_DATE, InstalledInfo("0.1.0", "abcdef1234"))
+        )
+
+        assert "up to date" in main_app._update_tooltip()
+
+    def test_describes_action_when_enabled(self, main_app) -> None:
+        main_app._apply_update_status(_update_available())
+
+        assert main_app._update_tooltip().startswith("Reinstall")
+
+    def test_start_and_stop_hints_follow_state(self, main_app) -> None:
+        start_tip = _tooltip_for(main_app._start_button)
+        stop_tip = _tooltip_for(main_app._stop_button)
+        assert "Launch" in start_tip.text()
+        assert "not running" in stop_tip.text()
+
+        _run_fake_iss(main_app)
+
+        assert "already running" in start_tip.text()
+        assert "End" in stop_tip.text()
+
+
+def _tooltip_for(widget):
+    tip = tooltip_for(widget)
+    assert tip is not None, widget
+    return tip

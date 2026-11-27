@@ -43,6 +43,7 @@ from .iss_update import start_update as start_update_process
 from .managed_process import ManagedProcess
 from .settings import load_settings, save_settings
 from .settings_dialog import describe_connection, edit_settings
+from .tooltip import add_tooltip
 
 _GEOMETRY_RE = re.compile(r"^(\d+)x(\d+)([+-]\d+)([+-]\d+)$")
 
@@ -87,6 +88,9 @@ class App(ttk.Frame):
         # Update button is only enabled when this is True *and* nothing
         # else rules it out (#26) -- see _refresh_update_button().
         self._update_available = False
+        # Why Update is disabled when no update is on offer, for its
+        # tooltip (#31) -- set alongside the install status text.
+        self._update_idle_reason = "Checking for updates..."
         self._update_results: queue.Queue[tuple[str, object]] = queue.Queue()
 
         self._build()
@@ -144,6 +148,7 @@ class App(ttk.Frame):
         )
         self._browser_link.grid(row=2, column=0, sticky="w", pady=(4, 0))
         self._browser_link.grid_remove()
+        add_tooltip(self._browser_link, "Open iss's browser frontend in the default browser.")
 
         install_card = ttk.Frame(panel, style="Card.TFrame", padding=12)
         install_card.grid(row=1, column=0, sticky="ew")
@@ -162,6 +167,7 @@ class App(ttk.Frame):
             state="disabled",
         )
         self._update_button.grid(row=1, column=1, sticky="e")
+        add_tooltip(self._update_button, self._update_tooltip)
         # Why Update is disabled when an update *is* available (#26) --
         # reinstalling iss underneath a live session is not safe.
         self._update_reason = ttk.Label(install_card, text="", style="CardMuted.TLabel")
@@ -197,6 +203,14 @@ class App(ttk.Frame):
             actions, text="Start", style="Accent.TButton", command=self.start_iss
         )
         self._start_button.pack(side="left")
+        add_tooltip(
+            self._start_button,
+            lambda: (
+                "iss is already running."
+                if self.is_iss_running()
+                else "Launch iss with the connection defaults above."
+            ),
+        )
 
         self._stop_button = ttk.Button(
             actions,
@@ -206,8 +220,20 @@ class App(ttk.Frame):
             state="disabled",
         )
         self._stop_button.pack(side="left", padx=(8, 0))
+        add_tooltip(
+            self._stop_button,
+            lambda: (
+                "End the iss session and everything it started."
+                if self.is_iss_running()
+                else "iss is not running."
+            ),
+        )
 
-        ttk.Button(actions, text="Settings...", command=self.open_settings).pack(side="right")
+        settings_button = ttk.Button(actions, text="Settings...", command=self.open_settings)
+        settings_button.pack(side="right")
+        add_tooltip(
+            settings_button, "Edit connection defaults, the stored password, and the theme."
+        )
 
     def _build_log(self) -> None:
         holder = ttk.Frame(self)
@@ -337,6 +363,7 @@ class App(ttk.Frame):
         self._install_status.configure(
             text="Checking for updates...", style="CardMuted.TLabel"
         )
+        self._update_idle_reason = "Checking for updates..."
         threading.Thread(target=self._check_for_update_worker, daemon=True).start()
 
     def _check_for_update_worker(self) -> None:
@@ -353,6 +380,7 @@ class App(ttk.Frame):
         if status.state is UpdateState.UP_TO_DATE:
             self._install_status.configure(text=f"Up to date ({short})", style="Ok.TLabel")
             self._update_available = False
+            self._update_idle_reason = "iShareScreen is already up to date."
         elif status.state is UpdateState.UPDATE_AVAILABLE:
             self._install_status.configure(
                 text=f"Update available (installed {short})", style="Warn.TLabel"
@@ -364,7 +392,21 @@ class App(ttk.Frame):
                 style="CardMuted.TLabel",
             )
             self._update_available = False
+            self._update_idle_reason = (
+                "Not installed from a tracked git checkout, so there is nothing to "
+                "compare against upstream."
+            )
         self._refresh_update_button()
+
+    def _update_tooltip(self) -> str:
+        """The Update button's hint: what it does, or why it is disabled."""
+        if self._update_proc is not None and self._update_proc.is_running():
+            return "An update is already running."
+        if not self._update_available:
+            return self._update_idle_reason
+        if self.is_iss_running():
+            return "Stop iss first -- updating underneath a live session is unsafe."
+        return "Reinstall iShareScreen from upstream into the Python environment iss uses."
 
     def _refresh_update_button(self) -> None:
         """Enable Update only when an update is available, no update is
@@ -426,6 +468,7 @@ class App(ttk.Frame):
             else:
                 self._install_status.configure(text=payload, style="Warn.TLabel")
                 self._update_available = False
+                self._update_idle_reason = "The update check failed -- see the message beside."
                 self._refresh_update_button()
 
     def _drain_output(self, proc: ManagedProcess) -> None:

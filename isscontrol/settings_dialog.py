@@ -24,6 +24,7 @@ from tkinter import ttk
 
 from . import iss_credentials, theme
 from .settings import save_settings
+from .tooltip import add_tooltip
 
 # (display label, underlying value) -- same order and wording as the web
 # form's own <option> list.
@@ -223,15 +224,20 @@ class SettingsDialog(tk.Toplevel):
             "choice if the one you pick isn't actually available here.",
         )
 
-        ttk.Checkbutton(outer, text="Audio", variable=self._audio).grid(
-            row=row, column=0, columnspan=2, sticky="w", pady=(10, 0)
-        )
+        audio = ttk.Checkbutton(outer, text="Audio", variable=self._audio)
+        audio.grid(row=row, column=0, columnspan=2, sticky="w", pady=(10, 0))
+        add_tooltip(audio, "Stream the host's sound to this PC. Off passes --no-audio.")
         row += 1
-        ttk.Checkbutton(
+        curtain = ttk.Checkbutton(
             outer,
             text="Curtain (blank the host's physical screen while sharing)",
             variable=self._curtain,
-        ).grid(row=row, column=0, columnspan=2, sticky="w")
+        )
+        curtain.grid(row=row, column=0, columnspan=2, sticky="w")
+        add_tooltip(
+            curtain,
+            "Keeps the Mac's own display blank while connected. Off passes --no-curtain.",
+        )
         row += 1
 
         row = self._combo_row(
@@ -330,8 +336,12 @@ class SettingsDialog(tk.Toplevel):
         self._password_status.grid(row=row, column=1, sticky="w", padx=(10, 0))
         row += 1
 
-        ttk.Button(parent, text="Clear stored password", command=self._clear_password).grid(
-            row=row, column=1, sticky="w", padx=(10, 0), pady=(4, 0)
+        clear = ttk.Button(parent, text="Clear stored password", command=self._clear_password)
+        clear.grid(row=row, column=1, sticky="w", padx=(10, 0), pady=(4, 0))
+        add_tooltip(
+            clear,
+            "Remove the password stored for this host/user when you press Save. "
+            "Cancel keeps it.",
         )
         row += 1
 
