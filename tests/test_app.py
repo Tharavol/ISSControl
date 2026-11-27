@@ -1,0 +1,113 @@
+"""Main-window behavior, driven headlessly against a withdrawn root.
+
+No real iss or pip process is ever started: the iss process is a fake, and
+find_iss is patched to fail so the startup update check never shells out.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from isscontrol import app as app_module
+from isscontrol.iss_install import InstalledInfo
+from isscontrol.iss_locate import IssNotFoundError
+from isscontrol.iss_update import UpdateState, UpdateStatus
+from isscontrol.settings import DEFAULT_SETTINGS
+
+
+class _FakeProcess:
+    """Stands in for ManagedProcess; never launches anything."""
+
+    def __init__(self, running: bool = True) -> None:
+        self.running = running
+        self.stopped = False
+        self.pid = 4242
+
+    def is_running(self) -> bool:
+        return self.running
+
+    def stop(self) -> None:
+        self.stopped = True
+
+
+@pytest.fixture
+def main_app(root, monkeypatch: pytest.MonkeyPatch):
+    def _not_found(override=None):
+        raise IssNotFoundError("not found (test)")
+
+    monkeypatch.setattr(app_module, "find_iss", _not_found)
+    window = app_module.App(root, dict(DEFAULT_SETTINGS))
+    yield window
+    window.destroy()
+
+
+def _update_available() -> UpdateStatus:
+    return UpdateStatus(UpdateState.UPDATE_AVAILABLE, InstalledInfo("0.1.0", "abcdef1234"))
+
+
+def _run_fake_iss(main_app) -> _FakeProcess:
+    proc = _FakeProcess()
+    main_app._iss = proc
+    main_app._set_running_state(True, pid=proc.pid)
+    return proc
+
+
+class TestUpdateWhileRunning:
+    def test_update_enabled_when_available_and_idle(self, main_app) -> None:
+        main_app._apply_update_status(_update_available())
+
+        assert str(main_app._update_button.cget("state")) == "normal"
+
+    def test_update_disabled_while_iss_runs(self, main_app) -> None:
+        main_app._apply_update_status(_update_available())
+
+        _run_fake_iss(main_app)
+
+        assert str(main_app._update_button.cget("state")) == "disabled"
+        assert "Stop iss" in main_app._update_reason.cget("text")
+        assert main_app._update_reason.winfo_manager() == "grid"
+
+    def test_update_reenabled_once_iss_stops(self, main_app) -> None:
+        main_app._apply_update_status(_update_available())
+        proc = _run_fake_iss(main_app)
+
+        proc.running = False
+        main_app._set_running_state(False)
+
+        assert str(main_app._update_button.cget("state")) == "normal"
+        assert main_app._update_reason.winfo_manager() == ""
+
+    def test_update_iss_refuses_while_running(self, main_app, monkeypatch) -> None:
+        _run_fake_iss(main_app)
+        started = []
+        monkeypatch.setattr(
+            app_module, "start_update_process", lambda path: started.append(path)
+        )
+
+        main_app.update_iss()
+
+        assert started == []
+
+
+class TestConfirmClose:
+    def test_closes_without_asking_when_idle(self, main_app, monkeypatch) -> None:
+        asked = []
+        monkeypatch.setattr(
+            app_module.messagebox, "askyesnocancel", lambda *a, **k: asked.append(a)
+        )
+
+        assert main_app.confirm_close() is True
+        assert asked == []
+
+    @pytest.mark.parametrize(
+        ("answer", "closes", "stops"),
+        [(True, True, True), (False, True, False), (None, False, False)],
+    )
+    def test_live_session_asks_first(
+        self, main_app, monkeypatch, answer, closes, stops
+    ) -> None:
+        proc = _run_fake_iss(main_app)
+        monkeypatch.setattr(app_module.messagebox, "askyesnocancel", lambda *a, **k: answer)
+
+        assert main_app.confirm_close() is closes
+        assert proc.stopped is stops

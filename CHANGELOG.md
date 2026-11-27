@@ -17,6 +17,14 @@ All notable changes to this project are documented here. The format follows
   button now only marks the stored credential for removal and the status
   line reads "will be cleared on Save"; the credential is deleted when Save
   is pressed, and Cancel (or closing the dialog) leaves it intact.
+- **Update could be started while iss was running** (#26). Reinstalling
+  iShareScreen underneath a live session is unsafe, so Update is now
+  disabled while iss runs, with "Stop iss to update" shown on the install
+  card, and re-enabled once the session ends.
+- **Closing the window with a live session gave no warning** (#26).
+  Closing ISSControl does not end iss on its own, so closing while iss is
+  running now asks first: stop iss and close, close and leave iss running,
+  or keep the window open.
 
 ## [1.3.2] - 2026-08-23
 

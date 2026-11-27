@@ -83,6 +83,10 @@ class App(ttk.Frame):
         self._browser_url: str | None = None
 
         self._update_proc: ManagedProcess | None = None
+        # Whether the last check found upstream ahead of the install. The
+        # Update button is only enabled when this is True *and* nothing
+        # else rules it out (#26) -- see _refresh_update_button().
+        self._update_available = False
         self._update_results: queue.Queue[tuple[str, object]] = queue.Queue()
 
         self._build()
@@ -158,13 +162,18 @@ class App(ttk.Frame):
             state="disabled",
         )
         self._update_button.grid(row=1, column=1, sticky="e")
+        # Why Update is disabled when an update *is* available (#26) --
+        # reinstalling iss underneath a live session is not safe.
+        self._update_reason = ttk.Label(install_card, text="", style="CardMuted.TLabel")
+        self._update_reason.grid(row=2, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        self._update_reason.grid_remove()
 
         defaults_card = ttk.Frame(panel, style="Card.TFrame", padding=12)
         defaults_card.grid(row=2, column=0, sticky="ew", pady=(8, 0))
         defaults_card.columnconfigure(0, weight=1)
-        ttk.Label(
-            defaults_card, text="Connection defaults", style="CardHeading.TLabel"
-        ).grid(row=0, column=0, sticky="w")
+        ttk.Label(defaults_card, text="Connection defaults", style="CardHeading.TLabel").grid(
+            row=0, column=0, sticky="w"
+        )
         self._defaults_summary = ttk.Label(
             defaults_card, text="", style="CardMuted.TLabel", justify="left"
         )
@@ -174,7 +183,9 @@ class App(ttk.Frame):
         # resized, must not silently clip text past the right edge.
         defaults_card.bind(
             "<Configure>",
-            lambda event: self._defaults_summary.configure(wraplength=max(event.width - 4, 100)),
+            lambda event: self._defaults_summary.configure(
+                wraplength=max(event.width - 4, 100)
+            ),
         )
         self._refresh_defaults_summary()
 
@@ -279,8 +290,16 @@ class App(ttk.Frame):
 
     # ---- Update ------------------------------------------------------------
 
+    def is_iss_running(self) -> bool:
+        return self._iss is not None and self._iss.is_running()
+
     def update_iss(self) -> None:
         if self._update_proc is not None and self._update_proc.is_running():
+            return
+        if self.is_iss_running():
+            # The button is disabled in this state; this guards any other
+            # path in (#26).
+            self._append_log("warning", "Stop iss before updating it.")
             return
         try:
             iss_path = self._find_iss()
@@ -289,10 +308,12 @@ class App(ttk.Frame):
             self._append_log("error", str(error))
             return
         self._append_log("step", "Updating iShareScreen...")
-        self._update_button.configure(state="disabled")
+        self._refresh_update_button()
 
     def _check_for_update(self) -> None:
-        self._install_status.configure(text="Checking for updates...", style="CardMuted.TLabel")
+        self._install_status.configure(
+            text="Checking for updates...", style="CardMuted.TLabel"
+        )
         threading.Thread(target=self._check_for_update_worker, daemon=True).start()
 
     def _check_for_update_worker(self) -> None:
@@ -308,18 +329,32 @@ class App(ttk.Frame):
         short = status.installed.commit[:7] if status.installed.commit else None
         if status.state is UpdateState.UP_TO_DATE:
             self._install_status.configure(text=f"Up to date ({short})", style="Ok.TLabel")
-            self._update_button.configure(state="disabled")
+            self._update_available = False
         elif status.state is UpdateState.UPDATE_AVAILABLE:
             self._install_status.configure(
                 text=f"Update available (installed {short})", style="Warn.TLabel"
             )
-            self._update_button.configure(state="normal")
+            self._update_available = True
         else:  # UNVERSIONED
             self._install_status.configure(
                 text=f"Installed v{status.installed.version} (not a tracked git checkout)",
                 style="CardMuted.TLabel",
             )
-            self._update_button.configure(state="disabled")
+            self._update_available = False
+        self._refresh_update_button()
+
+    def _refresh_update_button(self) -> None:
+        """Enable Update only when an update is available, no update is
+        already running, and iss is not running (#26)."""
+        updating = self._update_proc is not None and self._update_proc.is_running()
+        blocked_by_session = self._update_available and self.is_iss_running()
+        enabled = self._update_available and not updating and not blocked_by_session
+        self._update_button.configure(state="normal" if enabled else "disabled")
+        if blocked_by_session and not updating:
+            self._update_reason.configure(text="Stop iss to update -- it is running now.")
+            self._update_reason.grid()
+        else:
+            self._update_reason.grid_remove()
 
     def _poll_process(self) -> None:
         if self._iss is not None:
@@ -367,7 +402,8 @@ class App(ttk.Frame):
                 self._apply_update_status(payload)
             else:
                 self._install_status.configure(text=payload, style="Warn.TLabel")
-                self._update_button.configure(state="disabled")
+                self._update_available = False
+                self._refresh_update_button()
 
     def _drain_output(self, proc: ManagedProcess) -> None:
         while True:
@@ -399,6 +435,32 @@ class App(ttk.Frame):
             self._process_status.configure(text="Not running", style="CardMuted.TLabel")
             self._start_button.configure(state="normal")
             self._stop_button.configure(state="disabled")
+        self._refresh_update_button()
+
+    def confirm_close(self) -> bool:
+        """Whether the window may close now; asks first if iss is running (#26).
+
+        Closing ISSControl does not end iss on its own -- the child keeps
+        running with nothing left to stop it from -- so the choice is
+        offered: Yes stops iss and closes, No closes and leaves it running,
+        Cancel keeps the window open.
+        """
+        if not self.is_iss_running():
+            return True
+        answer = messagebox.askyesnocancel(
+            "iss is still running",
+            "An iss session is still running.\n\n"
+            "Stop it before closing ISSControl?\n\n"
+            "Yes: stop iss and close.  No: close and leave iss running.  "
+            "Cancel: keep ISSControl open.",
+            icon="warning",
+            parent=self.root,
+        )
+        if answer is None:
+            return False
+        if answer:
+            self.stop_iss()
+        return True
 
     # ---- Log ------------------------------------------------------------------
 
@@ -456,6 +518,8 @@ def run() -> int:
     app = App(root, settings)
 
     def _on_close() -> None:
+        if not app.confirm_close():
+            return
         # Not the *settings* dict load_settings() returned above -- once
         # Settings has been opened and saved, app._settings points at a new
         # dict (open_settings() reassigns it rather than mutating this one
