@@ -147,6 +147,8 @@ class SettingsDialog(tk.Toplevel):
 
         self.protocol("WM_DELETE_WINDOW", self._cancel)
         self.bind("<Escape>", lambda _event: self._cancel())
+        self.bind("<Return>", self._on_return)
+        self.bind("<KP_Enter>", self._on_return)
         self.grab_set()
         self._center_on(parent)
 
@@ -343,6 +345,16 @@ class SettingsDialog(tk.Toplevel):
         self._clear_target = self._current_pair()
         self._password.set("")
         self._refresh_password_status()
+
+    def _on_return(self, event: tk.Event) -> str:
+        """Enter saves (#25) -- unless a button has keyboard focus, in which
+        case Enter activates that button, so Enter on a focused Cancel
+        cancels rather than saving."""
+        if isinstance(event.widget, ttk.Button):
+            event.widget.invoke()
+        else:
+            self._save()
+        return "break"
 
     def _save(self) -> None:
         host, user = self._current_pair()

@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Enter saves the Settings dialog** (#25), matching Escape for Cancel.
+  When a button has keyboard focus, Enter activates that button instead,
+  so Enter on a focused Cancel still cancels.
+
 ### Fixed
 
 - **"Clear stored password" no longer deletes immediately** (#24). The

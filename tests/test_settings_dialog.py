@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tkinter import ttk
+
 import pytest
 
 from isscontrol import iss_credentials
@@ -96,3 +98,39 @@ class TestClearStoredPassword:
         dialog._save()
 
         assert iss_credentials.get_password("mac.local", "me") == "stored-secret"
+
+
+class _FakeEvent:
+    def __init__(self, widget) -> None:
+        self.widget = widget
+
+
+class TestReturnKey:
+    def test_return_is_bound_on_the_dialog(self, dialog) -> None:
+        assert dialog.bind("<Return>")
+        assert dialog.bind("<KP_Enter>")
+
+    def test_return_in_a_field_saves(self, dialog) -> None:
+        entry = next(w for w in _descendants(dialog) if isinstance(w, ttk.Entry))
+
+        dialog._on_return(_FakeEvent(entry))
+
+        assert dialog.result is not None
+
+    def test_return_on_focused_cancel_cancels(self, dialog) -> None:
+        cancel = next(
+            w
+            for w in _descendants(dialog)
+            if isinstance(w, ttk.Button) and w.cget("text") == "Cancel"
+        )
+
+        dialog._on_return(_FakeEvent(cancel))
+
+        assert dialog.result is None
+        assert not dialog.winfo_exists()
+
+
+def _descendants(widget):
+    for child in widget.winfo_children():
+        yield child
+        yield from _descendants(child)
