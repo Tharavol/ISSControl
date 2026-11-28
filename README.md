@@ -31,15 +31,20 @@ environment variable to the full path, or add it as `iss_path_override` in
   only way to end a session short of closing its browser tab and hoping. If
   `iss` crashes or is closed some other way, the status card notices on its
   own and resets the buttons rather than sitting on "Running" forever.
+  Closing ISSControl while a session is live asks first: stop iss and
+  close, close and leave iss running, or stay open.
 - The **iShareScreen install** card checks, in the background on startup,
   whether your installed commit matches upstream's current HEAD (`git
   ls-remote`, since that resolves the default branch for you without
   needing an API key). If you're behind, **Update** runs `pip install
   --upgrade --force-reinstall` against the same Python environment `iss` is
   actually installed in -- not necessarily the one running ISSControl --
-  and streams that into the log pane too.
-- **Settings...** opens connection defaults for Start: host, user,
-  resolution, display scale, decoder, audio, and curtain, which pre-fill
+  and streams that into the log pane too. Update is disabled while iss is
+  running, since reinstalling it underneath a live session is unsafe.
+- **Settings...** opens connection defaults for Start, grouped under
+  Connection, Display, and Session: host, user, password, resolution,
+  display scale, where the session opens (native window or browser tab),
+  decoder, audio, and curtain, which pre-fill
   iss's browser connect form the same way passing them as CLI flags would.
   Resolution, display scale, and decoder are dropdowns with the same
   options and defaults as that form itself (pulled from iShareScreen's own
@@ -50,7 +55,19 @@ environment variable to the full path, or add it as `iss_path_override` in
   field stores into Windows Credential Manager via `keyring`, not
   settings.json -- iss has no `--password` flag on purpose, since anything
   on argv is visible in `ps` / Task Manager, so a stored password only ever
-  reaches it piped to `--password-stdin`.
+  reaches it piped to `--password-stdin`. "Clear stored password" only
+  takes effect when Save is pressed; Cancel keeps the stored password.
+  Enter saves, Escape cancels, and the dialog scrolls and resizes, so
+  Save/Cancel stay on screen at high display scaling.
+- **Theme** (in Settings): Match Windows (the default) follows the
+  light/dark app mode in Windows settings; Light and Dark force one. Both
+  palettes meet WCAG contrast targets (4.5:1 for text, 3:1 for control
+  outlines and focus indicators).
+- **Keyboard**: Ctrl+Enter starts iss, Ctrl+, opens Settings, and Alt+S /
+  Alt+O / Alt+E press Start / Stop / Settings. Hovering a button shows
+  what it does, or why it is disabled.
+- **Log pane**: right-click (or the Menu key) for Copy, Select all, Clear,
+  and Save as...; Ctrl+A selects the whole log.
 
   ![ISSControl settings dialog](docs/settings_screenshot.png)
 - Window position/size and the connection defaults above persist between
@@ -116,7 +133,8 @@ was reverted.
   Manager-backed password, a console-free launcher, and a source zip built
   and released automatically on each tag. See [CHANGELOG.md](CHANGELOG.md)
   for what shipped in each version.
-- All milestones through v1.3.0 are done; nothing further is currently planned.
+- Released through v1.3.2. The v1.3.3 and v1.4.0 usability changes are
+  listed under Unreleased in [CHANGELOG.md](CHANGELOG.md).
 
 See the [issue tracker](https://github.com/Tharavol/ISSControl/issues) and
 [milestones](https://github.com/Tharavol/ISSControl/milestones) for details.

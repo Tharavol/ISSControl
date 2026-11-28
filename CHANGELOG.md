@@ -54,6 +54,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Polish pass** (#33): section spacing in the Settings dialog matches
+  the main window's 16 px rhythm, the failed-update-check tooltip reads
+  plainly, three pre-existing lint findings in `theme.py` are fixed, and
+  the whole tree is `ruff format`-clean. README updated for this
+  release's changes.
 - **Card widget styling** (#35). The browser-frontend link now uses the
   card's own background with underlined accent text (hover: foreground
   color) instead of a window-colored block inside the card. Disabled
@@ -94,6 +99,12 @@ All notable changes to this project are documented here. The format follows
   Closing ISSControl does not end iss on its own, so closing while iss is
   running now asks first: stop iss and close, close and leave iss running,
   or keep the window open.
+
+### Documentation
+
+- The README screenshots (`docs/screenshot.png`,
+  `docs/settings_screenshot.png`) predate this release's visual changes
+  and have not been retaken yet.
 
 ## [1.3.2] - 2026-08-23
 

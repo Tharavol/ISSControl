@@ -13,7 +13,10 @@ def _make_dist_info(site_packages: Path, version: str, commit: str | None) -> No
     dist_info = site_packages / f"isharescreen-{version}.dist-info"
     dist_info.mkdir(parents=True)
     if commit is not None:
-        direct_url = {"url": "https://github.com/renegadelink/iShareScreen.git", "vcs_info": {"commit_id": commit}}
+        direct_url = {
+            "url": "https://github.com/renegadelink/iShareScreen.git",
+            "vcs_info": {"commit_id": commit},
+        }
         (dist_info / "direct_url.json").write_text(json.dumps(direct_url), encoding="utf-8")
 
 

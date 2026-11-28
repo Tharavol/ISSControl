@@ -511,7 +511,9 @@ class App(ttk.Frame):
             else:
                 self._install_status.configure(text=payload, style="Warn.TLabel")
                 self._update_available = False
-                self._update_idle_reason = "The update check failed -- see the message beside."
+                self._update_idle_reason = (
+                    "The update check failed; the reason is shown on this card."
+                )
                 self._refresh_update_button()
 
     def _drain_output(self, proc: ManagedProcess) -> None:

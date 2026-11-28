@@ -18,6 +18,7 @@ rest of the Tharavol tools -- same palette, same DWM/DPI/icon handling.
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import sys
 import tkinter as tk
@@ -266,10 +267,9 @@ def apply_icon(root: tk.Tk) -> None:
     """Set the window and taskbar icon, and the default for its Toplevels."""
     if not ICON_PATH.exists():
         return
-    try:
+    # .ico support is Windows-only; nothing to fall back to elsewhere.
+    with contextlib.suppress(tk.TclError):
         root.iconbitmap(default=str(ICON_PATH))
-    except tk.TclError:
-        pass  # .ico support is Windows-only; nothing to fall back to elsewhere.
 
 
 def set_app_user_model_id() -> None:
@@ -282,10 +282,8 @@ def set_app_user_model_id() -> None:
     """
     if sys.platform != "win32":
         return
-    try:
+    with contextlib.suppress(OSError, AttributeError):
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Tharavol.ISSControl")
-    except (OSError, AttributeError):
-        pass
 
 
 def enable_dpi_awareness() -> None:
@@ -295,10 +293,8 @@ def enable_dpi_awareness() -> None:
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except (OSError, AttributeError):
-        try:
+        with contextlib.suppress(OSError, AttributeError):
             ctypes.windll.user32.SetProcessDPIAware()
-        except (OSError, AttributeError):
-            pass
 
 
 def apply(root: tk.Tk, mode: str = "dark") -> ttk.Style:

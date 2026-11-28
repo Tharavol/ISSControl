@@ -60,7 +60,9 @@ class TestGetUpstreamHead:
         monkeypatch.setattr(
             subprocess,
             "run",
-            lambda *a, **k: _FakeCompletedProcess(stderr="fatal: could not read", returncode=128),
+            lambda *a, **k: _FakeCompletedProcess(
+                stderr="fatal: could not read", returncode=128
+            ),
         )
 
         with pytest.raises(UpstreamCheckError):

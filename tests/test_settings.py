@@ -70,7 +70,9 @@ class TestLoadSettings:
 
         assert load_settings()["frontend"] == DEFAULT_SETTINGS["frontend"]
 
-    def test_window_width_below_minimum_is_clamped(self, _isolated_settings_path: Path) -> None:
+    def test_window_width_below_minimum_is_clamped(
+        self, _isolated_settings_path: Path
+    ) -> None:
         _isolated_settings_path.write_text(
             json.dumps({"window_width": 10, "window_height": 10}), encoding="utf-8"
         )
@@ -117,7 +119,9 @@ class TestSaveSettings:
         assert on_disk["window_width"] == 900
         assert "junk" not in on_disk
 
-    def test_creates_parent_directory(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_creates_parent_directory(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         nested = tmp_path / "nested" / "dir" / "settings.json"
         monkeypatch.setattr(settings_module, "settings_path", lambda: nested)
 

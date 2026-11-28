@@ -318,7 +318,7 @@ class SettingsDialog(tk.Toplevel):
 
     def _heading_row(self, parent: ttk.Frame, row: int, text: str) -> int:
         ttk.Label(parent, text=text, style="Heading.TLabel").grid(
-            row=row, column=0, columnspan=2, sticky="w", pady=(18, 0)
+            row=row, column=0, columnspan=2, sticky="w", pady=(16, 0)
         )
         ttk.Separator(parent).grid(
             row=row + 1, column=0, columnspan=2, sticky="ew", pady=(4, 0)

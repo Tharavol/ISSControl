@@ -95,7 +95,9 @@ class TestBuildArgs:
         assert "--no-audio" in args
         assert "--no-curtain" in args
 
-    def test_stored_password_adds_flag_and_stdin(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_stored_password_adds_flag_and_stdin(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setattr(
             iss_launch.iss_credentials, "get_password", lambda host, user: "hunter2"
         )
