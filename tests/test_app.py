@@ -120,15 +120,15 @@ class TestStartWhileUpdating:
     def test_start_iss_refuses_while_updating(self, main_app, monkeypatch) -> None:
         self._start_fake_update(main_app, monkeypatch)
         launched = []
-        monkeypatch.setattr(
-            app_module, "ManagedProcess", lambda *a, **k: launched.append(a)
-        )
+        monkeypatch.setattr(app_module, "ManagedProcess", lambda *a, **k: launched.append(a))
 
         main_app.start_iss()
 
         assert launched == []
 
-    def test_stopping_iss_leaves_start_disabled_while_updating(self, main_app, monkeypatch) -> None:
+    def test_stopping_iss_leaves_start_disabled_while_updating(
+        self, main_app, monkeypatch
+    ) -> None:
         self._start_fake_update(main_app, monkeypatch)
 
         main_app._set_running_state(False)
