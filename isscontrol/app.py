@@ -66,6 +66,12 @@ _LEVEL_TAGS = {"WARNING": "warning", "ERROR": "error", "CRITICAL": "error"}
 _BROWSER_URL_RE = re.compile(r"open this URL[^:]*:\s*(\S+)")
 
 
+def _invoke(button: ttk.Button) -> str:
+    """Press *button* (a no-op while it is disabled) and stop the key event."""
+    button.invoke()
+    return "break"
+
+
 def _level_tag(line: str) -> str:
     match = _LEVEL_RE.match(line)
     return _LEVEL_TAGS.get(match.group(1), "info") if match else "info"
@@ -199,8 +205,10 @@ class App(ttk.Frame):
         actions = ttk.Frame(self)
         actions.grid(row=2, column=0, sticky="ew", pady=(16, 0))
 
+        # Underlined mnemonics (#37): Alt+S Start, Alt+O Stop, Alt+E Settings
+        # -- all three begin with S, so only Start gets that letter.
         self._start_button = ttk.Button(
-            actions, text="Start", style="Accent.TButton", command=self.start_iss
+            actions, text="Start", underline=0, style="Accent.TButton", command=self.start_iss
         )
         self._start_button.pack(side="left")
         add_tooltip(
@@ -208,13 +216,14 @@ class App(ttk.Frame):
             lambda: (
                 "iss is already running."
                 if self.is_iss_running()
-                else "Launch iss with the connection defaults above."
+                else "Launch iss with the connection defaults above (Ctrl+Enter)."
             ),
         )
 
         self._stop_button = ttk.Button(
             actions,
             text="Stop",
+            underline=2,
             style="Danger.TButton",
             command=self.stop_iss,
             state="disabled",
@@ -223,17 +232,41 @@ class App(ttk.Frame):
         add_tooltip(
             self._stop_button,
             lambda: (
-                "End the iss session and everything it started."
+                "End the iss session and everything it started (Alt+O)."
                 if self.is_iss_running()
                 else "iss is not running."
             ),
         )
 
-        settings_button = ttk.Button(actions, text="Settings...", command=self.open_settings)
+        settings_button = ttk.Button(
+            actions, text="Settings...", underline=1, command=self.open_settings
+        )
         settings_button.pack(side="right")
         add_tooltip(
-            settings_button, "Edit connection defaults, the stored password, and the theme."
+            settings_button,
+            "Edit connection defaults, the stored password, and the theme (Ctrl+,).",
         )
+        self._settings_button = settings_button
+        self._bind_shortcuts()
+
+    def _bind_shortcuts(self) -> None:
+        """Main-window keyboard shortcuts (#37). Each goes through the
+        button's invoke(), so a disabled button's shortcut does nothing too.
+        While Settings is open its grab keeps these from reaching the main
+        window."""
+        shortcuts = {
+            "<Control-Return>": self._start_button,
+            "<Control-KP_Enter>": self._start_button,
+            "<Control-comma>": self._settings_button,
+            "<Alt-s>": self._start_button,
+            "<Alt-S>": self._start_button,
+            "<Alt-o>": self._stop_button,
+            "<Alt-O>": self._stop_button,
+            "<Alt-e>": self._settings_button,
+            "<Alt-E>": self._settings_button,
+        }
+        for sequence, button in shortcuts.items():
+            self.root.bind(sequence, lambda _event, b=button: _invoke(b))
 
     def _build_log(self) -> None:
         holder = ttk.Frame(self)

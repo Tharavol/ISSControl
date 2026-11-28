@@ -220,3 +220,31 @@ class TestLogMenu:
 
     def test_right_click_is_bound(self, main_app) -> None:
         assert main_app._log.bind("<Button-3>")
+
+
+class TestShortcuts:
+    @pytest.mark.parametrize(
+        "sequence", ["<Control-Return>", "<Control-comma>", "<Alt-s>", "<Alt-o>", "<Alt-e>"]
+    )
+    def test_bound_on_the_main_window(self, root, main_app, sequence: str) -> None:
+        assert root.bind(sequence)
+
+    def test_mnemonics_are_underlined(self, main_app) -> None:
+        def underlined(button) -> str:
+            return str(button.cget("text"))[int(button.cget("underline"))]
+
+        assert underlined(main_app._start_button) == "S"
+        assert underlined(main_app._stop_button) == "o"
+        assert underlined(main_app._settings_button) == "e"
+
+    def test_shortcut_respects_disabled_state(self, main_app) -> None:
+        pressed = []
+        main_app._stop_button.configure(command=lambda: pressed.append("stop"))
+
+        main_app._stop_button.configure(state="disabled")
+        assert app_module._invoke(main_app._stop_button) == "break"
+        assert pressed == []
+
+        main_app._stop_button.configure(state="normal")
+        app_module._invoke(main_app._stop_button)
+        assert pressed == ["stop"]

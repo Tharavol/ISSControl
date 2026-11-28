@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Main-window keyboard shortcuts** (#37): Ctrl+Enter starts iss,
+  Ctrl+, opens Settings, and the buttons have underlined Alt mnemonics --
+  Alt+S Start, Alt+O Stop, Alt+E Settings. A shortcut does nothing while
+  its button is disabled.
 - **Hover tooltips** (#31). A shared tooltip helper (`isscontrol/tooltip.py`)
   shows a one-line hint after about half a second of hover, hides on
   leave, click or key press, and uses the active theme's colors. Start,
