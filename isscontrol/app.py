@@ -211,14 +211,7 @@ class App(ttk.Frame):
             actions, text="Start", underline=0, style="Accent.TButton", command=self.start_iss
         )
         self._start_button.pack(side="left")
-        add_tooltip(
-            self._start_button,
-            lambda: (
-                "iss is already running."
-                if self.is_iss_running()
-                else "Launch iss with the connection defaults above (Ctrl+Enter)."
-            ),
-        )
+        add_tooltip(self._start_button, self._start_tooltip)
 
         self._stop_button = ttk.Button(
             actions,
@@ -354,6 +347,11 @@ class App(ttk.Frame):
     def start_iss(self) -> None:
         if self._iss is not None and self._iss.is_running():
             return
+        if self.is_updating():
+            # The button is disabled in this state; this guards any other
+            # path in, mirroring update_iss() while iss runs.
+            self._append_log("warning", "Wait for the update to finish before starting iss.")
+            return
         try:
             iss_path = self._find_iss()
         except IssNotFoundError as error:
@@ -385,8 +383,25 @@ class App(ttk.Frame):
     def is_iss_running(self) -> bool:
         return self._iss is not None and self._iss.is_running()
 
+    def is_updating(self) -> bool:
+        return self._update_proc is not None and self._update_proc.is_running()
+
+    def _start_tooltip(self) -> str:
+        """The Start button's hint: what it does, or why it is disabled."""
+        if self.is_iss_running():
+            return "iss is already running."
+        if self.is_updating():
+            return "An update is running -- Start is available again once it finishes."
+        return "Launch iss with the connection defaults above (Ctrl+Enter)."
+
+    def _refresh_start_button(self) -> None:
+        """Enable Start only while iss is not running and no update is
+        reinstalling it underneath."""
+        enabled = not self.is_iss_running() and not self.is_updating()
+        self._start_button.configure(state="normal" if enabled else "disabled")
+
     def update_iss(self) -> None:
-        if self._update_proc is not None and self._update_proc.is_running():
+        if self.is_updating():
             return
         if self.is_iss_running():
             # The button is disabled in this state; this guards any other
@@ -401,6 +416,7 @@ class App(ttk.Frame):
             return
         self._append_log("step", "Updating iShareScreen...")
         self._refresh_update_button()
+        self._refresh_start_button()
 
     def _check_for_update(self) -> None:
         self._install_status.configure(
@@ -443,7 +459,7 @@ class App(ttk.Frame):
 
     def _update_tooltip(self) -> str:
         """The Update button's hint: what it does, or why it is disabled."""
-        if self._update_proc is not None and self._update_proc.is_running():
+        if self.is_updating():
             return "An update is already running."
         if not self._update_available:
             return self._update_idle_reason
@@ -454,7 +470,7 @@ class App(ttk.Frame):
     def _refresh_update_button(self) -> None:
         """Enable Update only when an update is available, no update is
         already running, and iss is not running (#26)."""
-        updating = self._update_proc is not None and self._update_proc.is_running()
+        updating = self.is_updating()
         blocked_by_session = self._update_available and self.is_iss_running()
         enabled = self._update_available and not updating and not blocked_by_session
         self._update_button.configure(state="normal" if enabled else "disabled")
@@ -495,6 +511,7 @@ class App(ttk.Frame):
                 else:
                     self._append_log("error", f"Update failed (exit code {code}).")
                 self._update_proc = None
+                self._refresh_start_button()
                 self._check_for_update()
 
         self._drain_update_results()
@@ -540,12 +557,11 @@ class App(ttk.Frame):
     def _set_running_state(self, running: bool, pid: int | None = None) -> None:
         if running:
             self._process_status.configure(text=f"Running (PID {pid})", style="Ok.TLabel")
-            self._start_button.configure(state="disabled")
             self._stop_button.configure(state="normal")
         else:
             self._process_status.configure(text="Not running", style="CardMuted.TLabel")
-            self._start_button.configure(state="normal")
             self._stop_button.configure(state="disabled")
+        self._refresh_start_button()
         self._refresh_update_button()
 
     def confirm_close(self) -> bool:

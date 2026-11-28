@@ -90,6 +90,52 @@ class TestUpdateWhileRunning:
         assert started == []
 
 
+class TestStartWhileUpdating:
+    def _start_fake_update(self, main_app, monkeypatch) -> _FakeProcess:
+        update = _FakeProcess()
+        monkeypatch.setattr(app_module, "find_iss", lambda override=None: "iss.exe")
+        monkeypatch.setattr(app_module, "start_update_process", lambda path: update)
+        main_app._apply_update_status(_update_available())
+        main_app.update_iss()
+        return update
+
+    def test_start_disabled_with_a_reason_while_updating(self, main_app, monkeypatch) -> None:
+        self._start_fake_update(main_app, monkeypatch)
+
+        assert str(main_app._start_button.cget("state")) == "disabled"
+        assert "update is running" in tooltip_for(main_app._start_button).text()
+
+    def test_start_reenabled_once_the_update_finishes(self, main_app, monkeypatch) -> None:
+        update = self._start_fake_update(main_app, monkeypatch)
+        update.exit_code = lambda: 0
+        update.output = app_module.queue.Queue()
+        update.running = False
+        monkeypatch.setattr(main_app, "_check_for_update", lambda: None)
+
+        main_app._poll_process()
+
+        assert str(main_app._start_button.cget("state")) == "normal"
+        assert "Launch iss" in tooltip_for(main_app._start_button).text()
+
+    def test_start_iss_refuses_while_updating(self, main_app, monkeypatch) -> None:
+        self._start_fake_update(main_app, monkeypatch)
+        launched = []
+        monkeypatch.setattr(
+            app_module, "ManagedProcess", lambda *a, **k: launched.append(a)
+        )
+
+        main_app.start_iss()
+
+        assert launched == []
+
+    def test_stopping_iss_leaves_start_disabled_while_updating(self, main_app, monkeypatch) -> None:
+        self._start_fake_update(main_app, monkeypatch)
+
+        main_app._set_running_state(False)
+
+        assert str(main_app._start_button.cget("state")) == "disabled"
+
+
 class TestConfirmClose:
     def test_closes_without_asking_when_idle(self, main_app, monkeypatch) -> None:
         asked = []
