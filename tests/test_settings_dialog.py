@@ -211,7 +211,11 @@ class TestLayout:
             _REAL_CENTER_ON(window, root)
 
             width, height = (int(v) for v in requested[-1].split("+")[0].split("x"))
-            margin = settings_dialog.screen_margin(96 / 72 * 1.5)
+            # The scaling Tk reads back, not the value set: Tk stores it via
+            # the screen's millimetre size, so 150% can read back as ~1.497
+            # (as on the CI runner), and the dialog's margin is computed from
+            # what Tk reports.
+            margin = settings_dialog.screen_margin(float(root.tk.call("tk", "scaling")))
             assert height + margin <= 768
             assert width <= 1366
             assert window._buttons.winfo_reqheight() < height
