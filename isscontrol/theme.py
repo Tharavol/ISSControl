@@ -360,7 +360,12 @@ def apply(root: tk.Tk, mode: str = "dark") -> ttk.Style:
         focuscolor=FOCUS,
         focusthickness=1,
         focussolid=True,
-        relief="flat",
+        # Not "flat": clam's border element skips bordercolor entirely for
+        # flat relief, which left plain buttons with no outline at all (a
+        # white button on the light window at ~1.1:1). "raised" draws the
+        # 1px bordercolor outline; lightcolor/darkcolor match the fill, so
+        # no bevel shows.
+        relief="raised",
         padding=(14, 8),
     )
     style.map(
