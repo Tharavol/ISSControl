@@ -133,7 +133,7 @@ was reverted.
   Manager-backed password, a console-free launcher, and a source zip built
   and released automatically on each tag. See [CHANGELOG.md](CHANGELOG.md)
   for what shipped in each version.
-- Released through v1.4.0, which also includes the fixes planned for v1.3.3.
+- Released through v1.4.1. v1.4.0 also included the fixes planned for v1.3.3.
 
 See the [issue tracker](https://github.com/Tharavol/ISSControl/issues) and
 [milestones](https://github.com/Tharavol/ISSControl/milestones) for details.
