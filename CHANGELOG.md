@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+
+- The release workflow uses `actions/*` v7 instead of the versions that run on the
+  deprecated Node 20 (#38).
+
 ## [1.4.0] - 2026-11-27
 
 This release also ships the fixes planned for v1.3.3; there was no separate
