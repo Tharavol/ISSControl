@@ -4,9 +4,12 @@ from tkinter import ttk
 
 import pytest
 
-from isscontrol import iss_credentials
+from isscontrol import iss_credentials, settings_dialog
 from isscontrol.settings import DEFAULT_SETTINGS
 from isscontrol.settings_dialog import SettingsDialog, describe_connection
+
+# The real sizing method, saved before the headless fixture stubs it out.
+_REAL_CENTER_ON = SettingsDialog._center_on
 
 
 class TestDescribeConnection:
@@ -142,3 +145,77 @@ class TestLabels:
 
         assert "Open session in" in labels
         assert "Frontend" not in labels
+
+
+class TestLayout:
+    """Grouping, one-line hints and a scrollable body (#27)."""
+
+    def test_grouped_under_headings(self, dialog) -> None:
+        headings = [
+            w.cget("text")
+            for w in _descendants(dialog)
+            if isinstance(w, ttk.Label) and str(w.cget("style")) == "Heading.TLabel"
+        ]
+
+        assert headings == ["Connection", "Display", "Session"]
+
+    def test_hints_are_one_line(self, dialog) -> None:
+        for widget in _descendants(dialog):
+            if isinstance(widget, ttk.Label) and str(widget.cget("style")) == "Muted.TLabel":
+                assert "\n" not in str(widget.cget("text")), widget.cget("text")
+
+    def test_dialog_is_resizable(self, dialog) -> None:
+        assert dialog.resizable() == (True, True)
+
+    def test_save_and_cancel_are_outside_the_scrolled_body(self, dialog) -> None:
+        body = set(map(str, _descendants(dialog._body)))
+        buttons = [
+            w
+            for w in _descendants(dialog)
+            if isinstance(w, ttk.Button) and w.cget("text") in ("Save", "Cancel")
+        ]
+
+        assert len(buttons) == 2
+        assert not any(str(b) in body for b in buttons)
+
+    @pytest.mark.parametrize(
+        ("content", "screen", "expected"), [(500, 1080, 500), (900, 768, 648)]
+    )
+    def test_fit_height(self, content: int, screen: int, expected: int) -> None:
+        assert settings_dialog.fit_height(content, screen) == expected
+
+    def test_margin_grows_with_scaling(self) -> None:
+        assert settings_dialog.screen_margin(96 / 72) == settings_dialog.SCREEN_MARGIN
+        assert (
+            settings_dialog.screen_margin(96 / 72 * 1.5) == settings_dialog.SCREEN_MARGIN * 1.5
+        )
+
+    def test_fits_1366x768_at_150_percent(self, root, dialog, monkeypatch) -> None:
+        """Lays the dialog out at 150% Tk scaling on a fake 1366x768 screen.
+
+        Only the computed geometry is checked: the dialog stays withdrawn,
+        so this cannot confirm what Windows actually draws.
+        """
+        previous = root.tk.call("tk", "scaling")
+        root.tk.call("tk", "scaling", 96 / 72 * 1.5)
+        try:
+            window = SettingsDialog(root, dict(DEFAULT_SETTINGS))
+            monkeypatch.setattr(window, "winfo_screenheight", lambda: 768)
+            monkeypatch.setattr(window, "winfo_screenwidth", lambda: 1366)
+
+            # A withdrawn window reports 1x1 until mapped, so the requested
+            # geometry string is captured instead of read back.
+            requested: list[str] = []
+            monkeypatch.setattr(window, "geometry", requested.append)
+
+            _REAL_CENTER_ON(window, root)
+
+            width, height = (int(v) for v in requested[-1].split("+")[0].split("x"))
+            margin = settings_dialog.screen_margin(96 / 72 * 1.5)
+            assert height + margin <= 768
+            assert width <= 1366
+            assert window._buttons.winfo_reqheight() < height
+            assert window.wm_state() == "withdrawn"
+            window.destroy()
+        finally:
+            root.tk.call("tk", "scaling", previous)

@@ -122,6 +122,26 @@ def describe_connection(settings: dict) -> str:
     )
 
 
+# Room left for the taskbar below the dialog and its title bar above, at
+# 100% display scaling; both grow with scaling, so screen_margin() scales it.
+SCREEN_MARGIN = 120
+MIN_DIALOG_HEIGHT = 260
+
+
+def screen_margin(tk_scaling: float) -> int:
+    """SCREEN_MARGIN scaled by the display scaling Tk reports (pixels per
+    point; 96 dpi / 72 = 100%)."""
+    return int(SCREEN_MARGIN * max(1.0, tk_scaling / (96 / 72)))
+
+
+def fit_height(content_height: int, screen_height: int, margin: int = SCREEN_MARGIN) -> int:
+    """The dialog height for *content_height* on a *screen_height* screen:
+    the full content when it fits, otherwise the screen minus *margin*, with
+    the body scrolling to make up the difference."""
+    available = max(screen_height - margin, MIN_DIALOG_HEIGHT)
+    return min(content_height, available)
+
+
 class SettingsDialog(tk.Toplevel):
     """Modal editor for the connection defaults. Returns the new settings dict, or None."""
 
@@ -132,7 +152,7 @@ class SettingsDialog(tk.Toplevel):
 
         self.title("ISSControl Settings")
         self.configure(background=theme.BG)
-        self.resizable(False, False)
+        self.resizable(True, True)
         self.transient(parent)
 
         self._host = tk.StringVar(value=settings.get("host", ""))
@@ -163,9 +183,48 @@ class SettingsDialog(tk.Toplevel):
     # ---- Construction ---------------------------------------------------
 
     def _build(self) -> None:
-        outer = ttk.Frame(self, padding=20)
-        outer.pack(fill="both", expand=True)
+        # Save/Cancel are packed first, against the bottom edge and outside
+        # the scrolled body, so they stay visible however short the dialog
+        # has to be on a small or highly scaled screen (#27).
+        buttons = ttk.Frame(self, padding=(20, 12, 20, 16))
+        buttons.pack(side="bottom", fill="x")
+        ttk.Button(buttons, text="Save", style="Accent.TButton", command=self._save).pack(
+            side="right"
+        )
+        ttk.Button(buttons, text="Cancel", command=self._cancel).pack(
+            side="right", padx=(0, 8)
+        )
+        self._buttons = buttons
+        ttk.Separator(self).pack(side="bottom", fill="x")
+
+        holder = ttk.Frame(self)
+        holder.pack(side="top", fill="both", expand=True)
+        holder.columnconfigure(0, weight=1)
+        holder.rowconfigure(0, weight=1)
+        canvas = tk.Canvas(holder, background=theme.BG, highlightthickness=0, borderwidth=0)
+        canvas.grid(row=0, column=0, sticky="nsew")
+        scrollbar = ttk.Scrollbar(holder, orient="vertical", command=canvas.yview)
+        scrollbar.grid(row=0, column=1, sticky="ns")
+        canvas.configure(yscrollcommand=scrollbar.set)
+        self._canvas = canvas
+        self._scrollbar = scrollbar
+
+        outer = ttk.Frame(canvas, padding=20)
         outer.columnconfigure(1, weight=1)
+        body_id = canvas.create_window(0, 0, anchor="nw", window=outer)
+        self._body = outer
+
+        def _on_body_configure(_event: tk.Event) -> None:
+            canvas.configure(scrollregion=canvas.bbox("all"))
+            self._update_scrollbar()
+
+        def _on_canvas_configure(event: tk.Event) -> None:
+            canvas.itemconfigure(body_id, width=event.width)
+            self._update_scrollbar()
+
+        outer.bind("<Configure>", _on_body_configure)
+        canvas.bind("<Configure>", _on_canvas_configure)
+        self.bind("<MouseWheel>", self._on_mousewheel)
 
         row = 0
         ttk.Label(outer, text="Connection defaults", style="Title.TLabel").grid(
@@ -174,35 +233,28 @@ class SettingsDialog(tk.Toplevel):
         row += 1
         ttk.Label(
             outer,
-            text="Applied to iss on Start -- the password too, if one is stored below.",
+            text="Applied to iss on Start, including a stored password.",
             style="Muted.TLabel",
-            justify="left",
-        ).grid(row=row, column=0, columnspan=2, sticky="w", pady=(2, 14))
+        ).grid(row=row, column=0, columnspan=2, sticky="w", pady=(2, 0))
         row += 1
 
+        row = self._heading_row(outer, row, "Connection")
         row = self._field_row(outer, row, "Host", self._host, "Mac hostname or IP")
         row = self._field_row(
             outer, row, "User", self._user, "macOS account", track_password=True
         )
         row = self._build_password_row(outer, row)
-        row = self._combo_row(
-            outer,
-            row,
-            "Open session in",
-            self._frontend,
-            FRONTEND_OPTIONS,
-            "Native opens iss's own window(s) as soon as it connects. Browser\n"
-            "leaves opening the tab to you -- the main window shows a link\n"
-            "once iss logs the URL.",
-        )
+
+        row = self._heading_row(outer, row, "Display")
         row = self._combo_row(
             outer,
             row,
             "Resolution",
             self._advertise,
             RESOLUTION_OPTIONS,
-            "The encoded pixel size = bandwidth. Display scale below sets\n"
-            "how large the UI is drawn -- independently of this.",
+            "Encoded pixel size, which sets bandwidth.",
+            "The encoded pixel size = bandwidth. Display scale sets how large the "
+            "UI is drawn, independently of this.",
         )
         row = self._combo_row(
             outer,
@@ -210,8 +262,31 @@ class SettingsDialog(tk.Toplevel):
             "Display scale",
             self._hidpi,
             SCALE_OPTIONS,
-            "How large the host's UI is drawn, like Windows display scaling.\n"
-            "Higher = bigger text/UI. Does not change Resolution's bandwidth.",
+            "How large the host draws its UI.",
+            "Like Windows display scaling: higher means bigger text and UI. Does not "
+            "change Resolution's bandwidth.",
+        )
+        row = self._combo_row(
+            outer,
+            row,
+            "Theme",
+            self._theme,
+            THEME_OPTIONS,
+            "ISSControl's own colors.",
+            "Match Windows follows the light/dark app mode in Windows settings.",
+        )
+
+        row = self._heading_row(outer, row, "Session")
+        row = self._combo_row(
+            outer,
+            row,
+            "Open session in",
+            self._frontend,
+            FRONTEND_OPTIONS,
+            "Browser tab: the main window shows a link.",
+            "Native window opens iss's own window(s) as soon as it connects. Browser "
+            "tab leaves opening the tab to you; the main window shows a link once iss "
+            "logs the URL.",
         )
         row = self._combo_row(
             outer,
@@ -219,9 +294,10 @@ class SettingsDialog(tk.Toplevel):
             "Decoder",
             self._decoder,
             DECODER_OPTIONS,
-            "Auto picks the best decoder for the negotiated codec. The rest\n"
-            "pin a specific path for debugging -- iss falls back to Auto's\n"
-            "choice if the one you pick isn't actually available here.",
+            "Auto picks the best available.",
+            "Auto picks the best decoder for the negotiated codec. The others pin a "
+            "specific path for debugging; iss falls back to Auto's choice if the one "
+            "picked isn't available here.",
         )
 
         audio = ttk.Checkbutton(outer, text="Audio", variable=self._audio)
@@ -233,28 +309,21 @@ class SettingsDialog(tk.Toplevel):
             text="Curtain (blank the host's physical screen while sharing)",
             variable=self._curtain,
         )
-        curtain.grid(row=row, column=0, columnspan=2, sticky="w")
+        curtain.grid(row=row, column=0, columnspan=2, sticky="w", pady=(4, 0))
         add_tooltip(
             curtain,
             "Keeps the Mac's own display blank while connected. Off passes --no-curtain.",
         )
         row += 1
 
-        row = self._combo_row(
-            outer,
-            row,
-            "Theme",
-            self._theme,
-            THEME_OPTIONS,
-            "Match Windows follows the light/dark app mode in Windows settings.",
+    def _heading_row(self, parent: ttk.Frame, row: int, text: str) -> int:
+        ttk.Label(parent, text=text, style="Heading.TLabel").grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=(18, 0)
         )
-
-        buttons = ttk.Frame(outer)
-        buttons.grid(row=row, column=0, columnspan=2, sticky="e", pady=(18, 0))
-        ttk.Button(buttons, text="Cancel", command=self._cancel).pack(side="left", padx=(0, 8))
-        ttk.Button(buttons, text="Save", style="Accent.TButton", command=self._save).pack(
-            side="left"
+        ttk.Separator(parent).grid(
+            row=row + 1, column=0, columnspan=2, sticky="ew", pady=(4, 0)
         )
+        return row + 2
 
     def _field_row(
         self,
@@ -277,7 +346,7 @@ class SettingsDialog(tk.Toplevel):
         if track_password:
             entry.bind("<KeyRelease>", lambda _event: self._refresh_password_status())
         row += 1
-        ttk.Label(parent, text=hint, style="Muted.TLabel", justify="left").grid(
+        ttk.Label(parent, text=hint, style="Muted.TLabel").grid(
             row=row, column=1, sticky="w", padx=(10, 0)
         )
         return row + 1
@@ -290,14 +359,17 @@ class SettingsDialog(tk.Toplevel):
         variable: tk.StringVar,
         options: list[tuple[str, str]],
         hint: str,
+        detail: str,
     ) -> int:
         """A readonly Combobox whose displayed labels differ from the value
         *variable* actually holds -- Tk has no native (label, value) pair
         widget, so a display-only StringVar is kept in sync with it by hand.
+
+        *hint* is the one-line text shown under the field; the longer
+        *detail* is its tooltip (#27).
         """
-        ttk.Label(parent, text=label, style="TLabel").grid(
-            row=row, column=0, sticky="w", pady=(8, 0)
-        )
+        label_widget = ttk.Label(parent, text=label, style="TLabel")
+        label_widget.grid(row=row, column=0, sticky="w", pady=(8, 0))
 
         value_by_label = dict(options)
         label_by_value = {value: display for display, value in options}
@@ -311,6 +383,11 @@ class SettingsDialog(tk.Toplevel):
             width=30,
         )
         combo.grid(row=row, column=1, sticky="ew", pady=(8, 0), padx=(10, 0))
+        # The wheel scrolls the dialog rather than silently changing the
+        # value of whichever dropdown happens to be under the pointer.
+        combo.bind("<MouseWheel>", lambda event: self._on_mousewheel(event) or "break")
+        add_tooltip(combo, detail)
+        add_tooltip(label_widget, detail)
 
         def _sync(*_args: object) -> None:
             variable.set(value_by_label.get(display_var.get(), variable.get()))
@@ -318,10 +395,30 @@ class SettingsDialog(tk.Toplevel):
         display_var.trace_add("write", _sync)
 
         row += 1
-        ttk.Label(parent, text=hint, style="Muted.TLabel", justify="left").grid(
-            row=row, column=1, sticky="w", padx=(10, 0)
-        )
+        hint_widget = ttk.Label(parent, text=hint, style="Muted.TLabel")
+        hint_widget.grid(row=row, column=1, sticky="w", padx=(10, 0))
+        add_tooltip(hint_widget, detail)
         return row + 1
+
+    # ---- Scrolling and size ---------------------------------------------
+
+    def _body_overflows(self) -> bool:
+        return self._body.winfo_reqheight() > self._canvas.winfo_height()
+
+    def _update_scrollbar(self) -> None:
+        if self._body_overflows():
+            self._scrollbar.grid()
+        else:
+            self._scrollbar.grid_remove()
+            self._canvas.yview_moveto(0)
+
+    def _on_mousewheel(self, event: tk.Event) -> None:
+        if not event.delta or not self._body_overflows():
+            return
+        # Windows reports multiples of 120 per notch; a precision touchpad
+        # can report less, which still has to move at least one unit.
+        steps = int(-event.delta / 120) or (-1 if event.delta > 0 else 1)
+        self._canvas.yview_scroll(steps, "units")
 
     def _build_password_row(self, parent: ttk.Frame, row: int) -> int:
         ttk.Label(parent, text="Password", style="TLabel").grid(
@@ -410,10 +507,23 @@ class SettingsDialog(tk.Toplevel):
         self.destroy()
 
     def _center_on(self, parent: tk.Misc) -> None:
+        """Size the dialog to its content, capped to the screen, and center it.
+
+        The cap is what keeps Save/Cancel on screen at 125-150% scaling
+        (#27): the body scrolls instead of the dialog growing past the
+        bottom edge.
+        """
         self.update_idletasks()
-        x = parent.winfo_rootx() + (parent.winfo_width() - self.winfo_width()) // 2
-        y = parent.winfo_rooty() + (parent.winfo_height() - self.winfo_height()) // 3
-        self.geometry(f"+{max(x, 0)}+{max(y, 0)}")
+        width = self._body.winfo_reqwidth() + self._scrollbar.winfo_reqwidth()
+        content = self._body.winfo_reqheight() + self._buttons.winfo_reqheight() + 2
+        margin = screen_margin(float(self.tk.call("tk", "scaling")))
+        height = fit_height(content, self.winfo_screenheight(), margin)
+        self.minsize(min(width, 420), min(height, MIN_DIALOG_HEIGHT))
+        x = parent.winfo_rootx() + (parent.winfo_width() - width) // 2
+        y = parent.winfo_rooty() + (parent.winfo_height() - height) // 3
+        x = max(0, min(x, self.winfo_screenwidth() - width))
+        y = max(0, min(y, self.winfo_screenheight() - height - margin))
+        self.geometry(f"{width}x{height}+{x}+{y}")
 
 
 def edit_settings(parent: tk.Misc, settings: dict) -> dict | None:

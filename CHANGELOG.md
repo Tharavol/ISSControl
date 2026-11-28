@@ -34,6 +34,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Settings dialog fits small and highly scaled screens** (#27). Fields
+  are grouped under Connection, Display and Session headings, every hint
+  is one line (the longer explanations moved into tooltips on the field,
+  its label and its hint), and the body scrolls while Save and Cancel stay
+  fixed at the bottom. The dialog opens at its content height, capped to
+  the screen minus a margin for the title bar and taskbar that grows with
+  display scaling, and can now be resized. The mouse wheel scrolls the
+  dialog instead of changing whichever dropdown is under the pointer.
 - **"Frontend" setting renamed "Open session in"** (#36), with the same
   Native window / Browser tab choices. The stored `frontend` value is
   unchanged.

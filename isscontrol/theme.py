@@ -346,6 +346,7 @@ def apply(root: tk.Tk, mode: str = "dark") -> ttk.Style:
         "CardMuted.TLabel", background=BG_RAISED, foreground=FG_MUTED, font=FONT_SMALL
     )
     style.configure("CardHeading.TLabel", background=BG_RAISED, foreground=FG, font=FONT_BOLD)
+    style.configure("Heading.TLabel", background=BG, foreground=FG, font=FONT_BOLD)
     for name, color in (("Ok", OK), ("Warn", WARN), ("Danger", DANGER_FG), ("Info", INFO)):
         style.configure(
             f"{name}.TLabel", background=BG_RAISED, foreground=color, font=FONT_BOLD
