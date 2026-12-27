@@ -102,16 +102,15 @@ naming the interpreter it tried to use. Fix it by installing ISSControl's
 dependencies into that same interpreter, e.g.:
 
 ```sh
-py -3.13 -m pip install -e .   # or whichever version `py -0p` marks as default
+py -3.15 -m pip install -e .   # or whichever version `py -0p` marks as default
 ```
 
 `keyring` is the dependency most likely to bite here specifically: it's
 what the password field (above) reads and writes to Credential Manager
 through, and it's the same `pip install -e .` that pulls it in. If
 `keyring` isn't installed into the interpreter ISSControl actually runs
-under -- the same multi-Python mismatch as above, just without the
-message box, since it only breaks the password field rather than startup
--- saving or loading a password will fail silently. On Windows, `keyring`
+under -- the same multi-Python mismatch as above -- the app does not
+start, and the message box names it. On Windows, `keyring`
 declares its Credential Manager backend (`pywin32-ctypes`) as a normal
 dependency, so a plain `pip install keyring` (or `pip install -e .` for
 this project) is enough; there's no separate backend package to install

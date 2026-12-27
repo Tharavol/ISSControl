@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ from isscontrol.iss_update import (
     UpstreamCheckError,
     check_for_update,
     get_upstream_head,
+    start_update,
 )
 
 
@@ -46,6 +48,19 @@ class TestGetUpstreamHead:
         )
 
         assert get_upstream_head() == sha
+
+    def test_undecodable_output_is_an_error_not_a_crash(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """#41: Python 3.15 decodes as strict UTF-8 unless told otherwise."""
+        real_run = subprocess.run
+        code = r"import sys; sys.stdout.buffer.write(b'\x93\n')"
+        monkeypatch.setattr(
+            subprocess, "run", lambda args, **k: real_run([sys.executable, "-c", code], **k)
+        )
+
+        with pytest.raises(UpstreamCheckError, match="Unexpected output"):
+            get_upstream_head()
 
     def test_git_not_found_raises(self, monkeypatch: pytest.MonkeyPatch) -> None:
         def _raise(*a, **k):
@@ -113,3 +128,36 @@ class TestCheckForUpdate:
         status = check_for_update(iss_path)
 
         assert status.state is UpdateState.UNVERSIONED
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows per-user layout")
+class TestStartUpdate:
+    @pytest.mark.parametrize(
+        ("site_packages", "stays_per_user"),
+        [("site-packages", True), ("Lib/site-packages", False)],
+    )
+    def test_updates_the_copy_that_was_found(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        site_packages: str,
+        stays_per_user: bool,
+    ) -> None:
+        env_root = tmp_path / "Python315"
+        (env_root / site_packages).mkdir(parents=True)
+        (env_root / "Scripts").mkdir()
+        (env_root / "python.exe").touch()
+        commands = []
+
+        class _FakeProcess:
+            def __init__(self, exe: Path, args: list[str]) -> None:
+                commands.append(args)
+
+            def start(self) -> None:
+                pass
+
+        monkeypatch.setattr(iss_update, "ManagedProcess", _FakeProcess)
+
+        start_update(env_root / "Scripts" / "iss.exe")
+
+        assert ("--user" in commands[0]) is stays_per_user

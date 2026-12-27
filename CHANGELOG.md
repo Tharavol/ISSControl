@@ -3,6 +3,27 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- **Update works for a per-user iShareScreen install** (#39). It looked for
+  Python only in and beside the folder that holds the launcher, where a per-user
+  install has none. It now reads the interpreter out of the launcher, and passes
+  `--user` so the update replaces the copy that was found.
+- **A launcher whose Python has been removed is passed over** (#40) instead of
+  being started and exiting with code 1. If it is the only one, the message says
+  which Python is missing. Per-user installs are also searched newest first by
+  number, so 3.15 comes before 3.9.
+- Output from git that is not valid UTF-8 no longer leaves the update check stuck
+  on Python 3.15 (#41).
+- The README said a missing `keyring` only breaks the password field. It stops
+  the app from starting (#42).
+
+### Changed
+
+- Releases are tested on Python 3.15 (#42).
+
 ## [1.4.1] - 2026-11-27
 
 ### Changed

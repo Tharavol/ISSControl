@@ -83,6 +83,20 @@ class TestPythonForInstall:
 
         assert python_for_install(iss_path) == env_root / exe
 
+    @pytest.mark.skipif(sys.platform != "win32", reason="Windows launcher format")
+    def test_per_user_install_uses_the_interpreter_in_the_launcher(
+        self, tmp_path: Path
+    ) -> None:
+        """#39: nothing beside a per-user Scripts folder leads to its Python."""
+        python = tmp_path / "somewhere else" / "python.exe"
+        python.parent.mkdir()
+        python.touch()
+        iss_path = tmp_path / "Python315" / "Scripts" / "iss.exe"
+        iss_path.parent.mkdir(parents=True)
+        iss_path.write_bytes(b"MZ" + f'#!"{python}"\r\n'.encode() + b"PK\x03\x04")
+
+        assert python_for_install(iss_path) == python
+
     def test_returns_none_when_no_interpreter_found(self, tmp_path: Path) -> None:
         env_root = tmp_path / "Python312"
         scripts = env_root / "Scripts"

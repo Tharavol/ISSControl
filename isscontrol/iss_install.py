@@ -24,6 +24,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from .iss_locate import launcher_interpreter
+
 DISTRIBUTION_NAME = "isharescreen"
 UPSTREAM_REPO_URL = "https://github.com/renegadelink/iShareScreen.git"
 
@@ -89,7 +91,13 @@ def python_for_install(iss_path: Path) -> Path | None:
     Used to run `pip install --upgrade` (#10) against the *same* environment
     iss is actually installed in, which is frequently not the Python running
     ISSControl itself -- see iss_locate.py's module docstring for why.
+
+    The launcher names its interpreter, and for a per-user install that is the
+    only link to it: Python itself is nowhere near the Scripts folder (#39).
     """
+    named = launcher_interpreter(iss_path)
+    if named is not None and named.is_file():
+        return named
     env_root = iss_path.parent.parent
     exe = "python.exe" if sys.platform == "win32" else "python"
     candidates = [env_root / exe, env_root / "bin" / exe, iss_path.parent / exe]
@@ -97,3 +105,8 @@ def python_for_install(iss_path: Path) -> Path | None:
         if candidate.is_file():
             return candidate
     return None
+
+
+def is_per_user_install(iss_path: Path) -> bool:
+    """True for pip's per-user layout on Windows, where site-packages is beside Scripts."""
+    return sys.platform == "win32" and (iss_path.parent.parent / "site-packages").is_dir()

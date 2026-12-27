@@ -21,6 +21,7 @@ from .iss_install import (
     InstalledInfo,
     NotInstalledError,
     get_installed_info,
+    is_per_user_install,
     python_for_install,
 )
 from .managed_process import ManagedProcess
@@ -52,7 +53,9 @@ def get_upstream_head(repo_url: str = UPSTREAM_REPO_URL) -> str:
         result = subprocess.run(
             ["git", "ls-remote", repo_url, "HEAD"],
             capture_output=True,
-            text=True,
+            # git writes UTF-8 whatever the Windows code page is (#41).
+            encoding="utf-8",
+            errors="replace",
             timeout=UPSTREAM_CHECK_TIMEOUT_S,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
@@ -100,11 +103,13 @@ def start_update(iss_path: Path, repo_url: str = UPSTREAM_REPO_URL) -> ManagedPr
     if python is None:
         raise NotInstalledError(
             f"Could not find the Python interpreter for the environment iss is "
-            f"installed in (looked next to {iss_path})."
+            f"installed in (looked in and next to {iss_path})."
         )
-    proc = ManagedProcess(
-        python,
-        ["-m", "pip", "install", "--upgrade", "--force-reinstall", f"git+{repo_url}"],
-    )
+    args = ["-m", "pip", "install", "--upgrade", "--force-reinstall"]
+    if is_per_user_install(iss_path):
+        # Without this pip would move iss into the interpreter's own folder
+        # when that is writable, away from where it was found (#39).
+        args.append("--user")
+    proc = ManagedProcess(python, [*args, f"git+{repo_url}"])
     proc.start()
     return proc
