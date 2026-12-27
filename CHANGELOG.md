@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-26
+
 ### Fixed
 
 - **Update works for a per-user iShareScreen install** (#39). It looked for
